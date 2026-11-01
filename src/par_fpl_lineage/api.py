@@ -28,7 +28,7 @@ def extract(baseline: str | Path, output: str | Path, source: str | None = None)
     if not codebase.is_dir():
         raise BaselineNotFound(f"DB_codebase not found under {baseline} (expected {settings.CODEBASE_RELATIVE})")
 
-    loader_rows, issues = find_loader_rows(codebase)
+    loader_rows, issues = find_loader_rows(codebase)  # DML_baseline only: the loader table is the single source of truth
     views, view_issues = find_views(codebase)
     tables, table_issues = find_table_columns(codebase)
     issues = issues + view_issues + table_issues

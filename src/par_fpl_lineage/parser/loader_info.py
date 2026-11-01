@@ -1,4 +1,4 @@
-"""Parse PAR_PORTAL_LOADER_INFO seed inserts from DML_baseline/DML_delta."""
+"""Parse PAR_PORTAL_LOADER_INFO seed inserts from DML_baseline only — the only source of truth."""
 from __future__ import annotations
 
 import re
@@ -18,7 +18,7 @@ def find_loader_rows(codebase: Path) -> tuple[list[LoaderRow], list[Issue]]:
     """All loader rows, and an issue per file that cannot be read."""
     rows: list[LoaderRow] = []
     issues: list[Issue] = []
-    for folder in ("DML_baseline", "DML_delta"):
+    for folder in ("DML_baseline",):
         root = codebase / folder
         if not root.is_dir():
             continue
