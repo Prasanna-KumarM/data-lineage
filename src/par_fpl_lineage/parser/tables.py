@@ -1,4 +1,4 @@
-"""Parse table DDL from Tables_baseline/Tables_delta for column lists."""
+"""Parse table DDL from Tables_baseline only — baseline is the source of truth."""
 from __future__ import annotations
 
 import re
@@ -26,7 +26,7 @@ def parse_table_columns(text: str) -> list[str]:
 def find_table_columns(codebase: Path) -> tuple[dict[str, list[str]], list[Issue]]:
     tables: dict[str, list[str]] = {}
     issues: list[Issue] = []
-    for folder in ("Tables_baseline", "Tables_delta"):
+    for folder in ("Tables_baseline",):
         root = codebase / folder
         if not root.is_dir():
             continue
