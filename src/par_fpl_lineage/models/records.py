@@ -16,6 +16,8 @@ class LoaderRow:
     portal_view: str
     delivery_set: str | None
     locator: str
+    processing_unit: str | None = None
+    direct_load_ind: str | None = None
 
 
 @dataclass(frozen=True)

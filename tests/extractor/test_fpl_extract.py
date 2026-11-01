@@ -40,6 +40,7 @@ def _walk(conn, target, column):
 def test_parses_loader_rows():
     rows, issues = find_loader_rows(FIXTURE / "par_owner" / "ins" / "DB_codebase")
     assert issues == []
+    assert rows[0].processing_unit == "1" and rows[0].direct_load_ind is None
     assert [(r.par_source, r.par_table, r.portal_view) for r in rows] == [
         ("CLO", "AR_CLO_ACCOUNTING_EVENTS", "FPL_V_AR_CLO_AMS_ACCOUNTING_EVENTS"),
         ("LIQ", "AR_LIQ_ACCOUNTING_EVENTS", "FPL_V_AR_LIQ_AMS_ACCOUNTING_EVENTS"),

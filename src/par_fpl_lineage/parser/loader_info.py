@@ -38,6 +38,8 @@ def find_loader_rows(codebase: Path) -> tuple[list[LoaderRow], list[Issue]]:
                         portal_view=row.get("PORTAL_VIEW") or "",
                         delivery_set=row.get("PORTAL_DELIVERY_SET"),
                         locator=str(file.relative_to(codebase)),
+                        processing_unit=row.get("PAR_PROCESSING_UNIT"),
+                        direct_load_ind=row.get("DIRECT_LOAD_IND"),
                     )
                 )
     return rows, issues
