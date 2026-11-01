@@ -64,16 +64,19 @@ class CanonicalWriter:
         )
         return cid
 
-    def relation(self, rtype: str, component_id: str, source: tuple[str, str], target: tuple[str, str], key: str) -> str | None:
-        """One column_relation + confidence row. Returns None (and an issue) when the id is already written."""
+    def relation(self, rtype: str, component_id: str, source: tuple[str, str, str, str, str], target: tuple[str, str, str, str, str], key: str) -> str | None:
+        """One column_relation + confidence row. source/target: (object_name, scope, column_name, object_id, column_id).
+
+        Returns None (and an issue) when the id is already written.
+        """
         rel = make_id("MAP", key)
         if rel in self._relations:
-            self.on_issue("DUPLICATE_RELATION", f"duplicate mapping skipped: {target[0]}.{target[1]} <- {source[0]}.{source[1]} ({rtype})", None)
+            self.on_issue("DUPLICATE_RELATION", f"duplicate mapping skipped: {target[0]}.{target[2]} <- {source[0]}.{source[2]} ({rtype})", None)
             return None
         self._relations.add(rel)
         self.conn.execute(
             "INSERT INTO column_relation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (rel, rtype, component_id, None, None, source[0], source[1], target[0], target[1], None, None, None, None),
+            (rel, rtype, component_id, None, None, source[3], source[4], target[3], target[4], None, None, None, None),
         )
         self.conn.execute("INSERT INTO canonical_confidence VALUES (?,?,?,?,?)", (rel, rtype, "Explicit", rtype, None))
         return rel

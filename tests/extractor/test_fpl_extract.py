@@ -134,3 +134,30 @@ def test_duplicate_view_columns_are_reported_not_fatal(tmp_path):
     conn = sqlite3.connect(tmp_path / "out" / "lineage.db")
     assert conn.execute("SELECT COUNT(*) FROM extraction_issue WHERE message LIKE '%duplicate view column%'").fetchone()[0] == 1
     conn.close()
+
+
+def test_relation_endpoints_resolve_to_canonical_rows(built):
+    conn, _ = built
+    bad = conn.execute(
+        """SELECT COUNT(*) FROM column_relation r
+           LEFT JOIN canonical_object so ON so.object_id = r.source_object_id
+           LEFT JOIN canonical_column sc ON sc.column_id = r.source_column_id
+           LEFT JOIN canonical_object tobj ON tobj.object_id = r.target_object_id
+           LEFT JOIN canonical_column tc ON tc.column_id = r.target_column_id
+           WHERE so.object_id IS NULL OR sc.column_id IS NULL OR tobj.object_id IS NULL OR tc.column_id IS NULL"""
+    ).fetchone()[0]
+    assert bad == 0
+    row = conn.execute(
+        """SELECT so.object_name, sc.column_name, tobj.object_name, tc.column_name
+           FROM column_relation r
+           JOIN canonical_object so ON so.object_id = r.source_object_id
+           JOIN canonical_column sc ON sc.column_id = r.source_column_id
+           JOIN canonical_object tobj ON tobj.object_id = r.target_object_id
+           JOIN canonical_column tc ON tc.column_id = r.target_column_id
+           WHERE tc.column_name = 'AEF_EVENT_CODE' AND r.relation_type = 'EXPLICIT_INATTR'
+           ORDER BY so.object_name"""
+    ).fetchall()
+    assert [tuple(r) for r in row] == [
+        ("CLO_AMS_ACCOUNTING_EVENTS_1", "AEF_EVENT_CODE", "FPL_V_AR_CLO_AMS_ACCOUNTING_EVENTS", "AEF_EVENT_CODE"),
+        ("FPL_V_AR_CLO_AMS_ACCOUNTING_EVENTS", "AEF_EVENT_CODE", "AR_CLO_ACCOUNTING_EVENTS", "AEF_EVENT_CODE"),
+    ]
