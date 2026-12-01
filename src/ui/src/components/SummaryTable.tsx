@@ -27,28 +27,47 @@ export function KindBadge({ kind }: { kind: SourceKind }) {
   return <span className={`badge kind-${kind}`}>{KIND_LABEL[kind]}</span>
 }
 
-function PathLine({ column, route }: { column: string; route: SummarySource['route'] }) {
-  const nodes = [column, ...route.map((s) => s.endpoint)]
+function PathLine({ column, route, showLookupDrivers }: { column: string; route: SummarySource['route']; showLookupDrivers: boolean }) {
+  const lookupIndex = route.findIndex((step) => step.relation_type === 'ENRICHMENT_LOOKUP')
+  const visibleRoute = !showLookupDrivers && lookupIndex !== -1 ? route.slice(0, lookupIndex) : route
+  const nodes = [column, ...visibleRoute.map((s) => s.endpoint)]
   return (
     <li className="path-line">
-      <span className="hops-badge">{hops(route.length)}</span>
+      <span
+        className="hops-badge"
+        title={!showLookupDrivers && lookupIndex !== -1 ? `Full lineage: ${hops(route.length)}; lookup driver hidden` : undefined}
+      >
+        {hops(route.length)}
+      </span>
       <span className="route">
         {nodes.map((node, index) => (
           <span key={index} className="route-part">
             {index > 0 && (
-              <span className="route-arrow" aria-hidden="true">
-                {' ← '}
-              </span>
+              route[index - 1].relation_type === 'ENRICHMENT_LOOKUP' && showLookupDrivers ? (
+                <>
+                  <span className="route-arrow" aria-hidden="true">{' ← '}</span>
+                  <span className="route-lookup-marker">(Lookup)</span>
+                  <span className="route-arrow" aria-hidden="true">{' ← '}</span>
+                </>
+              ) : (
+                <span className="route-arrow" aria-hidden="true">{' ← '}</span>
+              )
             )}
             <span
               className={
-                index === 0 ? 'route-node route-target' : index === nodes.length - 1 ? 'route-node route-source' : 'route-node'
+                index === 0
+                  ? 'route-node route-target'
+                  : lookupIndex > 0 && index === lookupIndex
+                    ? 'route-node route-source route-lookup-value'
+                    : lookupIndex >= 0 && index > lookupIndex
+                      ? 'route-node route-driver'
+                      : index === nodes.length - 1 ? 'route-node route-source' : 'route-node'
               }
               title={
                 index > 0
                     ? `${relationStyle(route[index - 1].relation_type).label}${
                       route[index - 1].component_name ? ` · ${route[index - 1].component_name}` : ''
-                    }`
+                    }${route[index - 1].relation_type === 'ENRICHMENT_LOOKUP' ? ' · Lookup driver' : ''}`
                   : undefined
               }
             >
@@ -132,6 +151,7 @@ interface Props {
 export function SummaryTable({ summary, onOpenColumn, onOpenGraph, onOpenDetail }: Props) {
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<SortKey>('name')
+  const [showLookupDrivers, setShowLookupDrivers] = useState(true)
   const [openPaths, setOpenPaths] = useState<Set<string>>(new Set())
   const [openSources, setOpenSources] = useState<Set<string>>(
     () => new Set(summary.columns.filter((c) => c.has_lineage).map((c) => c.column_id)),
@@ -202,6 +222,14 @@ export function SummaryTable({ summary, onOpenColumn, onOpenGraph, onOpenDetail 
             Collapse all
           </button>
         </div>
+        <label className="lookup-driver-toggle">
+          <input
+            type="checkbox"
+            checked={showLookupDrivers}
+            onChange={(event) => setShowLookupDrivers(event.target.checked)}
+          />
+          Show lookup drivers
+        </label>
         <p className="status" aria-live="polite">
           Showing {rows.length} of {summary.columns.length} columns
         </p>
@@ -285,7 +313,12 @@ export function SummaryTable({ summary, onOpenColumn, onOpenGraph, onOpenDetail 
                     {openPaths.has(column.column_id) && (
                       <ul className="path-list" aria-label={`Paths of ${column.column_name}`}>
                         {(column.paths ?? column.sources).map((path, index) => (
-                          <PathLine key={index} column={column.column_name} route={path.route} />
+                          <PathLine
+                            key={index}
+                            column={column.column_name}
+                            route={path.route}
+                            showLookupDrivers={showLookupDrivers}
+                          />
                         ))}
                         {column.paths && column.paths.length < column.sources.reduce((count, source) => count + source.route_count, 0) && (
                           <li className="card-meta">Showing {column.paths.length} paths. Download Excel for all paths.</li>

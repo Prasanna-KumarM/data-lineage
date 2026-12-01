@@ -142,7 +142,7 @@ describeReal('table summary on the real SP_CLO lineage', () => {
       expect(textOf(line)).not.toContain('routes')
     }
     expect(textOf(lines[0].querySelector('.route'))).toBe(
-      'FDK_MT ← CM_CLO_OFFER.e_fdk_mt ← FSD_FO_DESKS.FDK_MT ← CM_CLO_OFFER.e_bok_code ← CM_CLO_OFFER.OFR_HTCS_BOOK_CODE',
+      'FDK_MT ← CM_CLO_OFFER.e_fdk_mt ← FSD_FO_DESKS.FDK_MT ← (Lookup) ← CM_CLO_OFFER.e_bok_code ← CM_CLO_OFFER.OFR_HTCS_BOOK_CODE',
     )
     expect(lines[0].querySelector('.route-node[title]')?.getAttribute('title')).toContain('CM_CLO_OFR')
 
@@ -410,6 +410,34 @@ describe('summary page with a scripted client', () => {
     expect(within(list).getAllByRole('listitem').map(textOf)).toEqual([
       '2 hopsC ← ARRANGEMENTS.C ← SRC.S', '2 hopsC ← BALANCES.C ← SRC.S',
     ])
+  })
+
+  it('marks lookup value and driver in the path, and can hide the driver side', async () => {
+    const [source] = column({}).sources
+    const route = [
+      { endpoint: 'FSD_SUPER_PROFITCENTERS.CODE', relation_type: 'EXPLICIT_PATHFROM_PATHTO', component_name: null },
+      { endpoint: 'CM_TIP_MASTER.BOOK_CODE', relation_type: 'ENRICHMENT_LOOKUP', component_name: null },
+    ]
+    const lookupColumn = column({
+      paths: [{ route }],
+      hops_min: 2,
+      hops_max: 2,
+      sources: [{ ...source, route, hops_min: 2, hops_max: 2 }],
+    })
+    const user = show({ ...client(), tableSummary: async () => ({ ...summary, columns: [lookupColumn] }) }, '#/summary/A/o1')
+    await user.click(await screen.findByRole('button', { name: 'Paths of C' }))
+
+    const list = screen.getByRole('list', { name: 'Paths of C' })
+    expect(screen.getByRole('checkbox', { name: 'Show lookup drivers' }).getAttribute('checked')).not.toBeNull()
+    expect(textOf(list)).toContain('FSD_SUPER_PROFITCENTERS.CODE ← (Lookup) ← CM_TIP_MASTER.BOOK_CODE')
+    expect(within(list).getByText('FSD_SUPER_PROFITCENTERS.CODE').className).toContain('route-source')
+    expect(within(list).getByText('CM_TIP_MASTER.BOOK_CODE').className).toContain('route-driver')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Show lookup drivers' }))
+    expect(textOf(list)).toContain('FSD_SUPER_PROFITCENTERS.CODE')
+    expect(textOf(list)).not.toContain('CM_TIP_MASTER.BOOK_CODE')
+    expect(textOf(list)).not.toContain('(Lookup)')
+    expect(within(list).getByText('FSD_SUPER_PROFITCENTERS.CODE').className).toContain('route-source')
   })
 
   it('lists a column without lineage and marks it', async () => {
