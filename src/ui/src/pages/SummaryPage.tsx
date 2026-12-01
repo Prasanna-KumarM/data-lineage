@@ -33,6 +33,7 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
   const closeGraph = useCallback(() => setGraphColumn(null), [])
   const [detailStep, setDetailStep] = useState<string | null>(null)
   const [developer, setDeveloper] = useState(false)
+  const [showLookupDrivers, setShowLookupDrivers] = useState(true)
 
   const entries = projects.status === 'success' ? projects.data.filter((p) => p.startable !== false) : []
   const names = entries.map((p) => p.project_name)
@@ -70,6 +71,7 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
   useEffect(() => {
     setGraphColumn(null)
     setDetailStep(null)
+    setShowLookupDrivers(true)
   }, [project, route.objectId])
 
   useEffect(() => {
@@ -136,7 +138,7 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
           <nav className="crumbs" aria-label="Summary navigation">
             <a href={formatRoute({ name: 'summary', project, objectId: null })}>← All target tables</a>
             {client.summaryExportUrl && (
-              <a className="download-link" href={client.summaryExportUrl(project, route.objectId!)} download>
+              <a className="download-link" href={client.summaryExportUrl(project, route.objectId!, showLookupDrivers)} download>
                 Download Excel
               </a>
             )}
@@ -158,6 +160,8 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
               <SummaryTable
                 key={`${project}/${route.objectId}`}
                 summary={summary.data}
+                showLookupDrivers={showLookupDrivers}
+                onShowLookupDriversChange={setShowLookupDrivers}
                 onOpenColumn={(column) =>
                   navigate({ name: 'lineage', project, objectId: route.objectId, columnId: column.column_id })
                 }

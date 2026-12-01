@@ -331,7 +331,7 @@ def summarize_target(
                       s.root_target_object_id,s.root_target_column_id,s.root_target_column_name,
                       s.source_object_id,s.source_column_id,s.source_object_name,s.source_column_name,
                       s.target_object_id,s.target_column_id,s.driving_expression,s.result_expression,
-                      s.component_name,s.confidence_class,o.object_type
+                      s.component_name,s.confidence_class,s.traversal_path,o.object_type
                FROM business_lineage_step s
                LEFT JOIN canonical_object o ON o.object_id=s.source_object_id
                WHERE ({_pair_filter(pairs)})"""

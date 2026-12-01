@@ -151,7 +151,8 @@ def test_a_direct_mapping_is_one_hop(sp_clo):
     assert source["kind"] == "column"
     assert source["route"] == [
         {"endpoint": "CM_CLO_OFFER.OFR_ACCEPTANCE_DATE", "relation_type": "AUTO_MAP_BY_NAME",
-         "component_name": "CM_CLO_OFR GFRS Mapping", "business_process_name": "CM_CLO_OFFER"},
+         "component_name": "CM_CLO_OFR GFRS Mapping", "business_process_name": "CM_CLO_OFFER",
+         "traversal_path": None},
     ]
 
 

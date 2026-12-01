@@ -10,7 +10,7 @@ describeReal('download of a table summary as Excel', () => {
     window.history.replaceState(null, '', `#/summary/SP_CLO/${object.object_id}`)
     render(<App client={client} />)
     const link = (await screen.findByRole('link', { name: 'Download Excel' })) as HTMLAnchorElement
-    expect(link.getAttribute('href')).toMatch(new RegExp(`/targets/${object.object_id}/export\\.xlsx\\?project=SP_CLO$`))
+    expect(link.getAttribute('href')).toMatch(new RegExp(`/targets/${object.object_id}/export\\.xlsx\\?project=SP_CLO&show_lookup_drivers=true$`))
     expect(link.getAttribute('download')).not.toBeNull()
   })
 })
