@@ -143,15 +143,16 @@ function sortColumns(columns: SummaryColumn[], key: SortKey): SummaryColumn[] {
 
 interface Props {
   summary: TableSummary
+  showLookupDrivers: boolean
+  onShowLookupDriversChange: (show: boolean) => void
   onOpenColumn: (column: SummaryColumn) => void
   onOpenGraph: (column: SummaryColumn) => void
   onOpenDetail?: (stepId: string, trigger: HTMLElement) => void
 }
 
-export function SummaryTable({ summary, onOpenColumn, onOpenGraph, onOpenDetail }: Props) {
+export function SummaryTable({ summary, showLookupDrivers, onShowLookupDriversChange, onOpenColumn, onOpenGraph, onOpenDetail }: Props) {
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<SortKey>('name')
-  const [showLookupDrivers, setShowLookupDrivers] = useState(true)
   const [openPaths, setOpenPaths] = useState<Set<string>>(new Set())
   const [openSources, setOpenSources] = useState<Set<string>>(
     () => new Set(summary.columns.filter((c) => c.has_lineage).map((c) => c.column_id)),
@@ -226,7 +227,7 @@ export function SummaryTable({ summary, onOpenColumn, onOpenGraph, onOpenDetail 
           <input
             type="checkbox"
             checked={showLookupDrivers}
-            onChange={(event) => setShowLookupDrivers(event.target.checked)}
+            onChange={(event) => onShowLookupDriversChange(event.target.checked)}
           />
           Show lookup drivers
         </label>

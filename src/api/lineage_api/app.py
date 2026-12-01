@@ -280,11 +280,14 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
         return {**summary, "object": obj}
 
     @app.get("/targets/{object_id}/export.xlsx")
-    def table_summary_export(request: Request, object_id: str, project: str = Query(...), conn: sqlite3.Connection = Depends(get_conn)):
+    def table_summary_export(
+        request: Request, object_id: str, project: str = Query(...),
+        show_lookup_drivers: bool = Query(False), conn: sqlite3.Connection = Depends(get_conn),
+    ):
         cache = request.app.state.catalog_cache
         _require_object(conn, project, object_id, cache)
         summary, object_name = _summary_for(conn, project, object_id, cache, export=True)
-        content = build_table_workbook(conn, project, object_name, summary)
+        content = build_table_workbook(conn, project, object_name, summary, show_lookup_drivers=show_lookup_drivers)
         return Response(
             content=content,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

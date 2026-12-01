@@ -4,6 +4,8 @@ import sqlite3
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -66,7 +68,23 @@ def _style_sheet(sheet, widths: list[int], wrap_from_row: int = 2) -> None:
             cell.alignment = _WRAP
 
 
-def _summary_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) -> None:
+def _lookup_path(target: str, route: list[dict[str, Any]]) -> CellRichText:
+    lookup_index = next((index for index, step in enumerate(route) if step["relation_type"] == "ENRICHMENT_LOOKUP"), -1)
+    parts = [TextBlock(InlineFont(b=True, color="1D4ED8"), target)]
+    for index, step in enumerate(route):
+        parts.append(" ← ")
+        if step["relation_type"] == "ENRICHMENT_LOOKUP":
+            parts.extend([TextBlock(InlineFont(b=True, color="7B4B12"), "(Lookup)"), " ← "])
+        if lookup_index >= 0 and index >= lookup_index:
+            parts.append(TextBlock(InlineFont(b=True, color="8A5A16"), step["endpoint"]))
+        elif index == lookup_index - 1 or index == len(route) - 1:
+            parts.append(TextBlock(InlineFont(b=True, color="0E7490"), step["endpoint"]))
+        else:
+            parts.append(step["endpoint"])
+    return CellRichText(parts)
+
+
+def _summary_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]], show_lookup_drivers: bool = False) -> None:
     """One row per complete lineage path, or a note for a column without lineage."""
     sheet = wb.active
     sheet.title = "Summary"
@@ -80,6 +98,8 @@ def _summary_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]
                 path = " ← ".join(
                     [f"{object_name}.{column['column_name']}", *(step["endpoint"] for step in source["route"])]
                 )
+                if show_lookup_drivers:
+                    path = _lookup_path(f"{object_name}.{column['column_name']}", source["route"])
                 sheet.append([
                     object_name,
                     column["column_name"],
@@ -114,7 +134,7 @@ def _mappings_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]
 def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) -> None:
     """One row per hop: target column -> hop 1 -> hop 2 -> ... -> ultimate source."""
     sheet = wb.create_sheet("Steps")
-    sheet.append(["Target table", "Target column", "Ultimate source", "Hop", "From", "To", "Mapping kind", "Component", "Business process", "EXPR (driving)", "OUTPUT (result)"])
+    sheet.append(["Target table", "Target column", "Ultimate source", "Hop", "From", "To", "Mapping kind", "Component", "Business process", "EXPR (driving)", "OUTPUT (result)", "Traversal path"])
     for column in columns:
         for source in column["paths"]:
             route = source["route"]
@@ -133,13 +153,14 @@ def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) 
                     step["business_process_name"] or "",
                     (source["condition"] or "") if is_leaf else "",
                     (source["result_expression"] or "") if is_leaf else "",
+                    (step.get("traversal_path") or "") if step["relation_type"] == "ENRICHMENT_LOOKUP" else "",
                 ])
                 r = sheet.max_row
                 if index == 0:
                     sheet.cell(row=r, column=6).fill = _TARGET_FILL
                 if is_leaf:
                     sheet.cell(row=r, column=5).fill = _SOURCE_FILL
-    _style_sheet(sheet, [26, 24, 36, 6, 36, 36, 22, 24, 30, 40, 40])
+    _style_sheet(sheet, [26, 24, 36, 6, 36, 36, 22, 24, 30, 40, 40, 90])
 
 
 _RELATION_MEANING = {
@@ -161,6 +182,7 @@ _GLOSSARY = [
     ("N mappings", "A path written by more than one mapping (same endpoints, different relation/component). The count names how many."),
     ("EXPR", "The driving expression: the condition that decides whether the mapping applies."),
     ("OUTPUT", "The result expression: how the value is computed."),
+    ("Traversal path", "The stored objects and references a lookup goes through. Shown only for Lookup mappings; blank for other mapping kinds or when no lookup traversal was recorded."),
     ("Business process", "The process that wrote the mapping. Zone-wise feeds of one table appear as one Business Process per zone."),
 ]
 
@@ -194,9 +216,12 @@ def _legend_sheet(wb: Workbook, conn: sqlite3.Connection, project: str) -> None:
             cell.alignment = _WRAP
 
 
-def build_table_workbook(conn: sqlite3.Connection, project: str, object_name: str, summary: dict[str, Any]) -> bytes:
+def build_table_workbook(
+    conn: sqlite3.Connection, project: str, object_name: str, summary: dict[str, Any],
+    *, show_lookup_drivers: bool = False,
+) -> bytes:
     wb = Workbook()
-    _summary_sheet(wb, object_name, summary["columns"])
+    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers)
     _mappings_sheet(wb, object_name, summary["columns"])
     _steps_sheet(wb, object_name, summary["columns"])
     _legend_sheet(wb, conn, project)

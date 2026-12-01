@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../../src/ui/src/App'
-import type { ApiClient } from '../../src/ui/src/api/client'
+import { createApiClient, type ApiClient } from '../../src/ui/src/api/client'
 import type { SummaryColumn, TableSummary } from '../../src/ui/src/api/types'
 import { describeReal, realClient } from './helpers'
 
@@ -424,7 +424,11 @@ describe('summary page with a scripted client', () => {
       hops_max: 2,
       sources: [{ ...source, route, hops_min: 2, hops_max: 2 }],
     })
-    const user = show({ ...client(), tableSummary: async () => ({ ...summary, columns: [lookupColumn] }) }, '#/summary/A/o1')
+    const user = show({
+      ...client(),
+      summaryExportUrl: createApiClient({ sessionId: 'test' }).summaryExportUrl,
+      tableSummary: async () => ({ ...summary, columns: [lookupColumn] }),
+    }, '#/summary/A/o1')
     await user.click(await screen.findByRole('button', { name: 'Paths of C' }))
 
     const list = screen.getByRole('list', { name: 'Paths of C' })
@@ -432,12 +436,21 @@ describe('summary page with a scripted client', () => {
     expect(textOf(list)).toContain('FSD_SUPER_PROFITCENTERS.CODE ← (Lookup) ← CM_TIP_MASTER.BOOK_CODE')
     expect(within(list).getByText('FSD_SUPER_PROFITCENTERS.CODE').className).toContain('route-source')
     expect(within(list).getByText('CM_TIP_MASTER.BOOK_CODE').className).toContain('route-driver')
+    expect(screen.getByRole('link', { name: 'Download Excel' }).getAttribute('href')).toBe(
+      '/targets/o1/export.xlsx?project=A&show_lookup_drivers=true',
+    )
 
     await user.click(screen.getByRole('checkbox', { name: 'Show lookup drivers' }))
     expect(textOf(list)).toContain('FSD_SUPER_PROFITCENTERS.CODE')
     expect(textOf(list)).not.toContain('CM_TIP_MASTER.BOOK_CODE')
     expect(textOf(list)).not.toContain('(Lookup)')
     expect(within(list).getByText('FSD_SUPER_PROFITCENTERS.CODE').className).toContain('route-source')
+    expect(screen.getByRole('link', { name: 'Download Excel' }).getAttribute('href')).toBe(
+      '/targets/o1/export.xlsx?project=A&show_lookup_drivers=false',
+    )
+
+    await user.click(screen.getByRole('checkbox', { name: 'Show lookup drivers' }))
+    expect(screen.getByRole('link', { name: 'Download Excel' }).getAttribute('href')).toContain('show_lookup_drivers=true')
   })
 
   it('lists a column without lineage and marks it', async () => {

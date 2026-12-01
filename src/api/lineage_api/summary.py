@@ -17,7 +17,7 @@ _TABLE_STEPS_SQL = """
            s.root_target_column_id,
            s.source_object_id, s.source_column_id, s.source_object_name, s.source_column_name,
            s.target_object_id, s.target_column_id, s.driving_expression, s.result_expression,
-           s.component_name, s.confidence_class, o.object_type
+           s.component_name, s.confidence_class, s.traversal_path, o.object_type
     FROM business_lineage_step s
     JOIN business_process bp ON bp.business_process_id = s.business_process_id
     LEFT JOIN canonical_object o ON o.object_id = s.source_object_id
@@ -69,6 +69,7 @@ def _route_step(step: sqlite3.Row) -> dict[str, Any]:
         "relation_type": step["relation_type"],
         "component_name": step["component_name"],
         "business_process_name": step["business_process_name"],
+        "traversal_path": step["traversal_path"],
     }
 
 
