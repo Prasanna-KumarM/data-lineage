@@ -1,10 +1,102 @@
-"root_target_object_name","root_target_column_name","lineage_level","target_column_name","target_object_name","source_column_name","source_object_name","component_name","business_process_name","relation_type","driving_expression","result_expression","step_id","path_id","lineage_level","is_terminal","root_target_object_id","root_target_column_id","root_target_object_name","root_target_column_name","root_target_is_edf_column","relation_id","relation_type","source_object_id","source_column_id","source_object_name","source_column_name","target_object_id","target_column_id","target_object_name","target_column_name","component_id","component_name","component_type","business_process_id","business_process_name","confidence_class","confidence_reason_code","traversal_path","driving_expression","result_expression","expression_id","hop_count","lineage_chain","complete_lineage_path","relation_type_path","component_path","driving_expression_path","result_expression_path"
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,0,BASE_ENTITY,PAR_GFRS_TFS_TRADES,BASE_ENTITY,INTERIM,CM_TIP GFRS Export Mapping,CM_TIP_MASTER,COMPLEX_RULE_OUTPUT,,,BLS_b02cc58fb85d2c07ecf598905f19d798b466ff5e2aaf648632a218064bcd7af8,MAP_93a8e14fb0fc978721f71d95fddbfa93947be7da1e493c1785a6b2f631a5567a,0,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_93a8e14fb0fc978721f71d95fddbfa93947be7da1e493c1785a6b2f631a5567a,COMPLEX_RULE_OUTPUT,OBJ_a8b189422ac0d447998b03b654eed119a383d964cfed7b400dcf7707c9553ad8,COL_9ac8661ca7d03b00d11294331f8579cd266850f8d7d3509f975c6704e02c0714,INTERIM,BASE_ENTITY,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,CMP_7f9b3211aed143629fc5dcff01f8185b587f12ec27e0c95014a91f190e6c366d,CM_TIP GFRS Export Mapping,AptitudeServiceRuleCall,BPR_8d1e9c7439c08f8bfa96d13e3cac3190b0154d180c872bfeecd17d7d87bc3b38,CM_TIP_MASTER,Explicit,COMPLEX_RULE_OUTPUT,RuleOutputAttribute:4:BASE_ENTITY -> RuleOutputColumn:SP_TFS_TIP:PAR_GFRS_TFS_TRADES:BASE_ENTITY,,,,1,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- INTERIM.BASE_ENTITY,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,0,BASE_ENTITY,PAR_GFRS_TFS_TRADES,e_spr_code,CM_TIP_FINANCING,CM_TIP GFRS Financing Export Mapping,CM_TIP_FINANCING,EXPLICIT_INATTR,,,BLS_f07a975fafba680ecc9be108bd2e42614d17e2add3aa3b4ce93b02e5e30e9a53,MAP_f60efc038df7a38929687cf93cb7bbb5b1535b643efcc15418824e63f0576f69,0,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_f60efc038df7a38929687cf93cb7bbb5b1535b643efcc15418824e63f0576f69,EXPLICIT_INATTR,OBJ_424a55c14584bbf0f19e069cf89c34bc7f874d992fe93d75171ef57dcd58d171,COL_659efd1ffe5e73e7dc3d8747723f21920ab323c160cc6af4191dd2ec715aeca0,CM_TIP_FINANCING,e_spr_code,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,CMP_6770642c0913cd15ac071e6d8c1b52978a5439814adbcd9d8eaf17982713b0bd,CM_TIP GFRS Financing Export Mapping,AptitudeServiceRuleCall,BPR_30416384593ed2276f2fef4f5e589d1490a0251d5ebcd38f9446d68469d09870,CM_TIP_FINANCING,Explicit,EXPLICIT_INATTR,,,,,1,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- CM_TIP_FINANCING.e_spr_code,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,BASE_ENTITY,INTERIM,Expression,INTERIM,CM_TIP GFRS Export Mapping,CM_TIP_MASTER,EXPLICIT_ATTR_REL_PRESENT,,,BLS_6e441e34ef95c6842cc3478f2d7c67eddf052068034381403f496f7574df3ab9,MAP_93a8e14fb0fc978721f71d95fddbfa93947be7da1e493c1785a6b2f631a5567a,1,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_118a6d4fb8e52c42e196e5c179dc749d3639057f704e2af5c6653119475697d2,EXPLICIT_ATTR_REL_PRESENT,OBJ_a8b189422ac0d447998b03b654eed119a383d964cfed7b400dcf7707c9553ad8,COL_eab996db5d79f40d44a77c9a771883b4456652b602ee6694c32f93f736fb77cc,INTERIM,Expression,OBJ_a8b189422ac0d447998b03b654eed119a383d964cfed7b400dcf7707c9553ad8,COL_9ac8661ca7d03b00d11294331f8579cd266850f8d7d3509f975c6704e02c0714,INTERIM,BASE_ENTITY,CMP_7f9b3211aed143629fc5dcff01f8185b587f12ec27e0c95014a91f190e6c366d,CM_TIP GFRS Export Mapping,AptitudeServiceRuleCall,BPR_8d1e9c7439c08f8bfa96d13e3cac3190b0154d180c872bfeecd17d7d87bc3b38,CM_TIP_MASTER,Explicit,EXPLICIT_ATTR_REL_PRESENT,RuleExpression:5:Expression -> RuleOutputAttribute:4:BASE_ENTITY,,,,2,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- INTERIM.BASE_ENTITY <- INTERIM.Expression,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,e_spr_code,CM_TIP_FINANCING,SPR_CODE,FSD_PROFITCENTERS,CM_TIP_FINANCING,CM_TIP_FINANCING,EXPLICIT_PATHFROM_PATHTO,,,BLS_15bf35718d2fccfcc9190868d2cf7994e9a124b4b20c53831324c2b87c3c42fb,MAP_f60efc038df7a38929687cf93cb7bbb5b1535b643efcc15418824e63f0576f69,1,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_6b434ef31dd26ce9f7fae2cc7c9d2eaef744216dccb68f650c6fabf4ad15ea80,EXPLICIT_PATHFROM_PATHTO,OBJ_30ebd8a9fd6fb4399060dc7bc0700493d28ae86291f1471b19b4893c3e5b0817,COL_6a35796978ccf43a49efb1f909c8d756f4e4fe16e9ad86ce8dca49fb0453f161,FSD_PROFITCENTERS,SPR_CODE,OBJ_424a55c14584bbf0f19e069cf89c34bc7f874d992fe93d75171ef57dcd58d171,COL_659efd1ffe5e73e7dc3d8747723f21920ab323c160cc6af4191dd2ec715aeca0,CM_TIP_FINANCING,e_spr_code,CMP_1cac18f15adf83e10c84cd23bf9d27c012f3db7264029eaf4a1af1bd73bac2c5,CM_TIP_FINANCING,AptitudeServiceTransformation,BPR_30416384593ed2276f2fef4f5e589d1490a0251d5ebcd38f9446d68469d09870,CM_TIP_FINANCING,Explicit,EXPLICIT_PATHFROM_PATHTO,:CM_TIP_FINANCING_CM_TIP_MASTER:/CM_TIP_MASTER:CM_TIP_MASTER_FSD_BOOKS:/FSD_BOOKS:FSD_BOOKS_FSD_PROFITCENTERS:/FSD_PROFITCENTERS,,,,2,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- CM_TIP_FINANCING.e_spr_code <- FSD_PROFITCENTERS.SPR_CODE,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,2,Expression,INTERIM,e_spr_code,INTERIM,CM_TIP GFRS Export Mapping,CM_TIP_MASTER,EXPRESSION,,"SubStr( e_spr_code, 1, 5 )",BLS_3bbb2626d32aa9eb883bb2445766949679f4a38bfd7eb69ee8de67f1df5c00c9,MAP_93a8e14fb0fc978721f71d95fddbfa93947be7da1e493c1785a6b2f631a5567a,2,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_f36d95d2cce4f558e036b901de6dd2e57adb6124e877fc0f6a9b519fd837829f,EXPRESSION,OBJ_a8b189422ac0d447998b03b654eed119a383d964cfed7b400dcf7707c9553ad8,COL_6f359f6973ba316e48423607d6a9c881d36ac0dc37afbbfd6c49ea20368c6612,INTERIM,e_spr_code,OBJ_a8b189422ac0d447998b03b654eed119a383d964cfed7b400dcf7707c9553ad8,COL_eab996db5d79f40d44a77c9a771883b4456652b602ee6694c32f93f736fb77cc,INTERIM,Expression,CMP_7f9b3211aed143629fc5dcff01f8185b587f12ec27e0c95014a91f190e6c366d,CM_TIP GFRS Export Mapping,AptitudeServiceRuleCall,BPR_8d1e9c7439c08f8bfa96d13e3cac3190b0154d180c872bfeecd17d7d87bc3b38,CM_TIP_MASTER,Inferred,EXPRESSION,RuleInputAttribute:3:e_spr_code -> RuleExpression:5:Expression,,"SubStr( e_spr_code, 1, 5 )",,3,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- INTERIM.BASE_ENTITY <- INTERIM.Expression <- INTERIM.e_spr_code,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,2,SPR_CODE,FSD_PROFITCENTERS,MASTER_REFERENCE_ID,CM_TIP_FINANCING,CM_TIP_FINANCING,CM_TIP_FINANCING,ENRICHMENT_LOOKUP,,,BLS_947d8c72109ca3899c0a4d07ebd7a34db51233ec7a9268e80d71bf52fa73d358,MAP_f60efc038df7a38929687cf93cb7bbb5b1535b643efcc15418824e63f0576f69,2,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_724bcd488dc0b349d850ccebbb620a85b6f640fd46466ff50813f210766a6f8d,ENRICHMENT_LOOKUP,OBJ_424a55c14584bbf0f19e069cf89c34bc7f874d992fe93d75171ef57dcd58d171,COL_e52ec22d048178ac4ca6f9b31080656d0b9c81df8ca5a27014dc09b6f73f891c,CM_TIP_FINANCING,MASTER_REFERENCE_ID,OBJ_30ebd8a9fd6fb4399060dc7bc0700493d28ae86291f1471b19b4893c3e5b0817,COL_6a35796978ccf43a49efb1f909c8d756f4e4fe16e9ad86ce8dca49fb0453f161,FSD_PROFITCENTERS,SPR_CODE,CMP_1cac18f15adf83e10c84cd23bf9d27c012f3db7264029eaf4a1af1bd73bac2c5,CM_TIP_FINANCING,AptitudeServiceTransformation,BPR_30416384593ed2276f2fef4f5e589d1490a0251d5ebcd38f9446d68469d09870,CM_TIP_FINANCING,Explicit,ENRICHMENT_LOOKUP,:CM_TIP_FINANCING_CM_TIP_MASTER:/CM_TIP_MASTER:CM_TIP_MASTER_FSD_BOOKS:/FSD_BOOKS:FSD_BOOKS_FSD_PROFITCENTERS:/FSD_PROFITCENTERS,,,,3,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- CM_TIP_FINANCING.e_spr_code <- FSD_PROFITCENTERS.SPR_CODE <- CM_TIP_FINANCING.MASTER_REFERENCE_ID,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,3,e_spr_code,INTERIM,e_spr_code,CM_TIP_MASTER,CM_TIP GFRS Export Mapping,CM_TIP_MASTER,EXPLICIT_ATTR_REL_PRESENT,,,BLS_a92e0d5679e8837db34588845492ea09d90991dc26418fb8ed5eb62eafe22d89,MAP_93a8e14fb0fc978721f71d95fddbfa93947be7da1e493c1785a6b2f631a5567a,3,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_1dd43c5feece23f8333225852dfd506ae85640b902b77cfeb204abb068ed39d8,EXPLICIT_ATTR_REL_PRESENT,OBJ_3a6165f613020720a51673bbddf14dbe97e82eb1f65d418fe2a4c50dc65cf306,COL_4468fdbdd886156f4df639bbf0ea9a2ddcb579f2f6185498874c78995c881ef0,CM_TIP_MASTER,e_spr_code,OBJ_a8b189422ac0d447998b03b654eed119a383d964cfed7b400dcf7707c9553ad8,COL_6f359f6973ba316e48423607d6a9c881d36ac0dc37afbbfd6c49ea20368c6612,INTERIM,e_spr_code,CMP_7f9b3211aed143629fc5dcff01f8185b587f12ec27e0c95014a91f190e6c366d,CM_TIP GFRS Export Mapping,AptitudeServiceRuleCall,BPR_8d1e9c7439c08f8bfa96d13e3cac3190b0154d180c872bfeecd17d7d87bc3b38,CM_TIP_MASTER,Explicit,EXPLICIT_ATTR_REL_PRESENT,RuleInputColumn:SP_TFS_TIP:CM_TIP_MASTER:e_spr_code -> RuleInputAttribute:3:e_spr_code,,,,4,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- INTERIM.BASE_ENTITY <- INTERIM.Expression <- INTERIM.e_spr_code <- CM_TIP_MASTER.e_spr_code,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,4,e_spr_code,CM_TIP_MASTER,CODE,FSD_SUPER_PROFITCENTERS,CM_TIP_MASTER,CM_TIP_MASTER,EXPLICIT_PATHFROM_PATHTO,,,BLS_6646c709653e5c321c6f57502446c6f31c8f68dadc3d5835f3a9028a0222b85d,MAP_93a8e14fb0fc978721f71d95fddbfa93947be7da1e493c1785a6b2f631a5567a,4,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_d837218b98932b71a05dc1964cb17ccb11b16b649d08aca35d72ad5a9db48827,EXPLICIT_PATHFROM_PATHTO,OBJ_18faa4a936d28f5a57b0f50bb116d5ac35295df68b34e0cc92e09d60f952da84,COL_2b3855cf5189b504ef2d93324856c7d10e706460819e83e3e51a344b19a5fb9a,FSD_SUPER_PROFITCENTERS,CODE,OBJ_3a6165f613020720a51673bbddf14dbe97e82eb1f65d418fe2a4c50dc65cf306,COL_4468fdbdd886156f4df639bbf0ea9a2ddcb579f2f6185498874c78995c881ef0,CM_TIP_MASTER,e_spr_code,CMP_6fe2bbf4d60966f721ba2e50c0cba837d57523f8e030014725f562dccea340c6,CM_TIP_MASTER,AptitudeServiceTransformation,BPR_8d1e9c7439c08f8bfa96d13e3cac3190b0154d180c872bfeecd17d7d87bc3b38,CM_TIP_MASTER,Explicit,EXPLICIT_PATHFROM_PATHTO,:CM_TIP_MASTER_FSD_BOOKS:/FSD_BOOKS:FSD_BOOKS_FSD_PROFITCENTERS:/FSD_PROFITCENTERS:FSD_PROFITCENTERS_FSD_SUPER_PROFITCENTER:/FSD_SUPER_PROFITCENTERS,,,,5,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- INTERIM.BASE_ENTITY <- INTERIM.Expression <- INTERIM.e_spr_code <- CM_TIP_MASTER.e_spr_code <- FSD_SUPER_PROFITCENTERS.CODE,,,,,
-PAR_GFRS_TFS_TRADES,BASE_ENTITY,5,CODE,FSD_SUPER_PROFITCENTERS,BOOK_CODE,CM_TIP_MASTER,CM_TIP_MASTER,CM_TIP_MASTER,ENRICHMENT_LOOKUP,,,BLS_db1870b251ca7707b719f3637be0032ad869b0673a7a254c62da604be38b34b7,MAP_93a8e14fb0fc978721f71d95fddbfa93947be7da1e493c1785a6b2f631a5567a,5,0,OBJ_2cf60ce1fd063baa4cd2bc7499502c6ea23163aaf9a31c6f9653be77102b9ae4,COL_11723babae9d5383a8ca4b2883481d9a7a37330786975b53779563cd6ceab77e,PAR_GFRS_TFS_TRADES,BASE_ENTITY,1,MAP_684a848c775a0a52f9694a94302e9d9fdcbe94bd1149877b460ad77b0fa5d991,ENRICHMENT_LOOKUP,OBJ_3a6165f613020720a51673bbddf14dbe97e82eb1f65d418fe2a4c50dc65cf306,COL_e5aee4ccf4acaf815619336cec3fc648d200fb78ecd4ede5c98e869e3b0da4cc,CM_TIP_MASTER,BOOK_CODE,OBJ_18faa4a936d28f5a57b0f50bb116d5ac35295df68b34e0cc92e09d60f952da84,COL_2b3855cf5189b504ef2d93324856c7d10e706460819e83e3e51a344b19a5fb9a,FSD_SUPER_PROFITCENTERS,CODE,CMP_6fe2bbf4d60966f721ba2e50c0cba837d57523f8e030014725f562dccea340c6,CM_TIP_MASTER,AptitudeServiceTransformation,BPR_8d1e9c7439c08f8bfa96d13e3cac3190b0154d180c872bfeecd17d7d87bc3b38,CM_TIP_MASTER,Explicit,ENRICHMENT_LOOKUP,:CM_TIP_MASTER_FSD_BOOKS:/FSD_BOOKS:FSD_BOOKS_FSD_PROFITCENTERS:/FSD_PROFITCENTERS:FSD_PROFITCENTERS_FSD_SUPER_PROFITCENTER:/FSD_SUPER_PROFITCENTERS,,,,6,PAR_GFRS_TFS_TRADES.BASE_ENTITY <- INTERIM.BASE_ENTITY <- INTERIM.Expression <- INTERIM.e_spr_code <- CM_TIP_MASTER.e_spr_code <- FSD_SUPER_PROFITCENTERS.CODE <- CM_TIP_MASTER.BOOK_CODE,,,,,
+Updated todo list
+
+Understood. I’ll scope the export to this one target column and the related records needed to recreate it locally, with no full database transfer.
+
+Read , lines 100 to 240
+
+Read 
+
+Read 
+
+Understood. We can recreate a **case-only database** here from scoped CSV exports. No full database transfer needed.
+
+Run this setup once in the same SQLite session on your office laptop. These temporary views do **not** change the stored data:
+
+```sql
+CREATE TEMP VIEW export_steps AS
+SELECT *
+FROM business_lineage_step
+WHERE root_target_object_name = 'PAR_GFRS_TFS_TRADES'
+  AND root_target_column_name = 'BASE_ENTITY';
+
+CREATE TEMP VIEW export_relations AS
+SELECT r.*
+FROM column_relation r
+WHERE r.relation_id IN (SELECT relation_id FROM export_steps);
+
+CREATE TEMP VIEW export_dependencies AS
+SELECT d.*
+FROM expression_dependency d
+WHERE d.relation_id IN (SELECT relation_id FROM export_relations);
+
+CREATE TEMP VIEW export_columns AS
+SELECT c.*
+FROM canonical_column c
+WHERE c.column_id IN (
+    SELECT root_target_column_id FROM export_steps
+    UNION SELECT source_column_id FROM export_steps
+    UNION SELECT target_column_id FROM export_steps
+    UNION SELECT operand_column_id FROM export_dependencies
+);
+```
+
+**Export Each Result**
+Run each query separately and export its result as CSV **with headers**, using the filename shown.
+
+```sql
+-- business_lineage_step.csv
+SELECT * FROM export_steps ORDER BY path_id, lineage_level, step_id;
+
+-- column_relation.csv
+SELECT * FROM export_relations;
+
+-- expression_dependency.csv
+SELECT * FROM export_dependencies;
+
+-- canonical_column.csv
+SELECT * FROM export_columns;
+
+-- canonical_object.csv
+SELECT * FROM canonical_object
+WHERE object_id IN (SELECT object_id FROM export_columns);
+
+-- business_process.csv
+SELECT * FROM business_process
+WHERE business_process_id IN (
+    SELECT business_process_id FROM export_steps
+    UNION
+    SELECT c.business_process_id FROM component c
+    JOIN export_relations r ON r.component_id = c.component_id
+);
+
+-- component.csv
+SELECT * FROM component
+WHERE component_id IN (
+    SELECT component_id FROM export_steps
+    UNION SELECT component_id FROM export_relations
+)
+OR (
+    business_process_id IN (SELECT business_process_id FROM export_steps)
+    AND component_type = 'AptitudeServiceTarget'
+    AND referenced_element_name = 'PAR_GFRS_TFS_TRADES'
+);
+
+-- canonical_confidence.csv
+SELECT * FROM canonical_confidence
+WHERE relation_id IN (SELECT relation_id FROM export_relations);
+```
+
+Also export the schema metadata below as `schema.csv`. This contains table definitions, **not other projects’ data**, and lets us recreate the actual schema without guessing:
+
+```sql
+SELECT name, sql
+FROM sqlite_master
+WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+ORDER BY name;
+```
+
+Keep SQL `NULL` distinguishable from empty strings if your export tool supports it. Export empty results with their headers too.
+
+Bring those files back here. We’ll recreate an isolated fixture without changing existing databases or catalog entries, then check both lookup paths, their driver colors, and the hide/show toggle. This export is scoped to the summary-path test; it is not a complete project reconstruction.
+
+Created 6 todos
