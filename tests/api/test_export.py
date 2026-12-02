@@ -41,18 +41,23 @@ def test_workbook_rows_match_the_summary(sp_clo_client):
     assert wb.sheetnames == ["Summary", "Mappings", "Steps", "How to read"]
 
     mappings = [[c.value for c in row] for row in wb["Mappings"].iter_rows(min_row=2)]
-    assert [c.value for c in wb["Mappings"][1]] == ["Target object", "Target column", "Source object", "Source column"]
+    assert [c.value for c in wb["Mappings"][1]] == [
+        "Target object", "Target column", "Source object", "Source column", "FPL Delivery set", "Source File Name",
+    ]
     assert len(mappings) == len({tuple(r) for r in mappings})
     assert len(mappings) == sum(len(c["sources"]) for c in summary["columns"] if c["sources"])
     assert [r for r in mappings if r[1] == "FDK_MT"] == [
-        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTCS_BOOK_CODE"],
-        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTC_BOOK_CODE"],
-        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTS_BOOK_CODE"],
+        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTCS_BOOK_CODE", None, None],
+        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTC_BOOK_CODE", None, None],
+        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTS_BOOK_CODE", None, None],
     ]
 
     sheet = wb["Summary"]
     headers = [c.value for c in sheet[1]]
-    assert headers == ["Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path"]
+    assert headers == [
+        "Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path",
+        "FPL Delivery set", "Source File Name",
+    ]
     rows = [[c.value for c in row] for row in sheet.iter_rows(min_row=2)]
     assert len(rows) == sum(max(1, sum(s["route_count"] for s in c["sources"])) for c in summary["columns"])
     assert len({r[0] for r in rows}) == 1
@@ -165,6 +170,62 @@ def test_lookup_driver_export_format_is_opt_in(sp_clo_client, enabled):
     legacy = _book(sp_clo_client.get(f"/targets/{object_id}/export.xlsx", params={"project": "SP_CLO"}))
     for name in ("Mappings", "Steps"):
         assert list(book[name].values) == list(legacy[name].values)
+
+
+def test_fpl_feeds_are_shown_in_source_details_and_both_workbook_sheets(tmp_path):
+    import shutil
+
+    outputs = tmp_path / "outputs"
+    project_db = outputs / "SP_CLO" / "lineage.db"
+    project_db.parent.mkdir(parents=True)
+    shutil.copy(ROOT / "outputs" / "SP_CLO" / "lineage.db", project_db)
+    mapping_db = outputs / "FPL" / "lineage.db"
+    mapping_db.parent.mkdir(parents=True)
+    with sqlite3.connect(mapping_db) as conn:
+        conn.execute("""CREATE TABLE fpl_source_file_mapping (
+            par_source TEXT NOT NULL, par_table_name TEXT NOT NULL, par_processing_unit INTEGER NOT NULL,
+            portal_delivery_set TEXT, portal_view_name TEXT, fpl_source_reference TEXT,
+            fpl_table_name TEXT, fpl_table_version TEXT, matched_table_in TEXT, alias_used TEXT,
+            source_file_name TEXT, source_system TEXT, match_status TEXT NOT NULL,
+            workbook_row_numbers_json TEXT NOT NULL DEFAULT '[]',
+            PRIMARY KEY (par_source, par_table_name, par_processing_unit))""")
+        conn.executemany(
+            """INSERT INTO fpl_source_file_mapping
+               (par_source, par_table_name, par_processing_unit, portal_delivery_set,
+                portal_view_name, fpl_table_name, fpl_table_version, source_file_name, match_status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                ("TIP", "CM_CLO_OFFER", unit, f"CLO_{unit}_EOD", f"FPL_V_CLO_{unit}",
+                 f"CLO_OFFER_{unit}", "2", f"CLO_{unit}_.*\\.txt", "EXACT")
+                for unit in range(1, 5)
+            ],
+        )
+
+    client = TestClient(create_app(outputs_dir=str(outputs)))
+    object_id = _target_id(client, "CM_PAR_LOAN_TRADES")
+    summary = client.get(f"/targets/{object_id}/summary", params={"project": "SP_CLO"}).json()
+    fdk = next(column for column in summary["columns"] if column["column_name"] == "FDK_MT")
+    source = next(source for source in fdk["sources"] if source["object_name"] == "CM_CLO_OFFER")
+
+    detail = client.get(f"/steps/{source['leaf_step_id']}", params={"project": "SP_CLO"}).json()
+    assert [feed["delivery_set"] for feed in detail["fpl_source_feeds"]] == [f"CLO_{unit}_EOD" for unit in range(1, 5)]
+    assert all(feed["match_status"] == "EXACT" for feed in detail["fpl_source_feeds"])
+
+    book = _book(client.get(f"/targets/{object_id}/export.xlsx", params={"project": "SP_CLO"}))
+    mappings = [row for row in book["Mappings"].iter_rows(min_row=2, values_only=True) if row[1] == "FDK_MT"]
+    assert len(mappings) == 3
+    expected_delivery_sets = [f"CLO_{unit}_EOD" for unit in range(1, 5)]
+    expected_source_files = [f"CLO_{unit}_.*\\.txt" for unit in range(1, 5)]
+    for row in mappings:
+        assert row[4].splitlines() == expected_delivery_sets
+        assert row[5].splitlines() == expected_source_files
+    summary_rows = [
+        row for row in book["Summary"].iter_rows(min_row=2, values_only=True)
+        if row[2] == "CM_CLO_OFFER"
+    ]
+    assert summary_rows
+    assert all(row[7].splitlines() == expected_delivery_sets for row in summary_rows)
+    assert all(row[8].splitlines() == expected_source_files for row in summary_rows)
 
 
 @pytest.mark.parametrize("enabled", [False, True])

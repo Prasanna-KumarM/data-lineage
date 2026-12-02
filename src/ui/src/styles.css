@@ -652,6 +652,17 @@ button.dot:focus-visible {
   padding-left: 20px;
 }
 
+.fpl-source-feeds li {
+  margin-bottom: 10px;
+}
+
+.fpl-file-pattern {
+  display: block;
+  margin: 4px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .callout.not-persisted {
   border-left-color: var(--tone-not-persisted);
   background: #f3f4f6;
