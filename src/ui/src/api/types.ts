@@ -145,6 +145,16 @@ export interface Dependency {
   column_name: string | null
 }
 
+export interface FPLSourceFeed {
+  par_processing_unit: number
+  delivery_set: string | null
+  portal_view_name: string | null
+  fpl_table_name: string | null
+  fpl_table_version: string | null
+  source_file_name: string | null
+  match_status: string
+}
+
 export interface StepDetail {
   step_id: string
   path_id: string
@@ -165,6 +175,7 @@ export interface StepDetail {
   persistence: { status: string; reason_code: string | null; reason: string | null } | null
   step_ids: string[]
   contributors?: Contributor[]
+  fpl_source_feeds?: FPLSourceFeed[]
 }
 
 export interface Contributor {

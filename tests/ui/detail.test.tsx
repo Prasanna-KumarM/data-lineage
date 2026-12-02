@@ -269,9 +269,25 @@ describe('relation detail drawer with a scripted client', () => {
       confidence: { confidence_class: 'Explicit', reason_code: null, reason: null },
       traversal_path: null, expression_id: null, driving_expression: null, result_expression: null,
       dependencies: [], persistence: null, step_ids: ['p1'],
+      fpl_source_feeds: [
+        {
+          par_processing_unit: 1,
+          delivery_set: 'TIP_AMS_EOD',
+          portal_view_name: 'FPL_V_CM_TIP_AMS_CHARGES',
+          fpl_table_name: 'TIP_AMS_CHARGES',
+          fpl_table_version: '7',
+          source_file_name: 'AM_GPC_CI_([0-9]{8})_([0-9]{14})\\.txt',
+          match_status: 'EXACT',
+        },
+      ],
     })
     expect(await within(drawer).findByRole('region', { name: 'Mapping' })).toBeTruthy()
     expect(document.body.textContent).toContain('SRC.p1')
+    const feeds = await within(drawer).findByRole('region', { name: 'FPL source feeds' })
+    expect(textOf(feeds)).toContain('TIP_AMS_EOD')
+    expect(textOf(feeds)).toContain('TIP_AMS_CHARGES v7')
+    expect(textOf(feeds)).toContain('AM_GPC_CI_([0-9]{8})_([0-9]{14})\\.txt')
+    expect(textOf(feeds)).toContain('EXACT')
   })
 })
 

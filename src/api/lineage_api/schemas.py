@@ -188,12 +188,23 @@ class ContributorOut(BaseModel):
     business_process_name: Optional[str] = None
 
 
+class FPLSourceFeedOut(BaseModel):
+    par_processing_unit: int
+    delivery_set: Optional[str] = None
+    portal_view_name: Optional[str] = None
+    fpl_table_name: Optional[str] = None
+    fpl_table_version: Optional[str] = None
+    source_file_name: Optional[str] = None
+    match_status: str
+
+
 class StepDetailOut(RelationDetailOut):
     step_id: str
     path_id: str
     lineage_level: int
     hop_count: Optional[int] = None
     contributors: list[ContributorOut] = []
+    fpl_source_feeds: list[FPLSourceFeedOut] = []
 
 
 class ErrorBody(BaseModel):

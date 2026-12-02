@@ -51,6 +51,26 @@ function Body({ detail, developer }: { detail: StepDetail; developer: boolean })
         </dl>
       </section>
 
+      {(detail.fpl_source_feeds?.length ?? 0) > 0 && (
+        <section className="drawer-section" aria-label="FPL source feeds">
+          <h3>FPL source feeds</h3>
+          <ol className="operands fpl-source-feeds">
+            {detail.fpl_source_feeds!.map((feed) => (
+              <li key={`${feed.delivery_set}-${feed.par_processing_unit}`}>
+                <strong>{feed.delivery_set ?? `Processing unit ${feed.par_processing_unit}`}</strong>
+                <span className="card-meta">
+                  {feed.fpl_table_name
+                    ? ` · ${feed.fpl_table_name}${feed.fpl_table_version ? ` v${feed.fpl_table_version}` : ''}`
+                    : ` · ${feed.portal_view_name ?? 'No matched FPL table'}`}
+                </span>
+                {feed.source_file_name && <code className="fpl-file-pattern">{feed.source_file_name}</code>}
+                <span className="badge muted">{feed.match_status}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       <section className="drawer-section" aria-label="Confidence">
         <h3>Confidence</h3>
         <p>

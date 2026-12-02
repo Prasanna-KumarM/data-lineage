@@ -1,6 +1,7 @@
 """Read-only lineage API: the boundary between the browser and the SQLite lineage DB."""
 import os
 import sqlite3
+from pathlib import Path
 from typing import Iterator, Optional
 
 from fastapi import Depends, FastAPI, Header, Query, Request
@@ -12,6 +13,7 @@ from lineage_api import schemas
 from lineage_api.catalog import list_projects, list_target_columns, list_target_objects, search_target_objects
 from lineage_api.continuations import find_continuations
 from lineage_api.export import build_table_workbook
+from lineage_api.fpl_source_mapping import source_file_feeds
 from lineage_api.db import (
     ENV_DB_PATH,
     DatabaseNotConfigured,
@@ -101,6 +103,43 @@ def _api_targets(
         {key: value for key, value in target.items() if not key.startswith("_")}
         for target in target_definitions(conn, project, cache)
     ]
+
+
+def _fpl_mapping_db_path(request: Request, conn: sqlite3.Connection) -> Path | None:
+    outputs_dir = request.app.state.outputs_dir or os.environ.get(ENV_OUTPUTS_DIR)
+    if outputs_dir:
+        return Path(outputs_dir).expanduser() / "FPL" / "lineage.db"
+    db_path = conn.execute("PRAGMA database_list").fetchone()[2]
+    if not db_path:
+        return None
+    project_db = Path(db_path).expanduser().resolve()
+    if project_db.name != "lineage.db":
+        return None
+    return project_db.parent.parent / "FPL" / "lineage.db"
+
+
+def _fpl_feeds(
+    request: Request, conn: sqlite3.Connection, project: str, table_names: set[str]
+) -> dict[str, list[dict]]:
+    feeds = {name: source_file_feeds(conn, name) for name in table_names}
+    missing = {name for name, rows in feeds.items() if not rows}
+    if not missing:
+        return feeds
+    path = _fpl_mapping_db_path(request, conn)
+    if path is None or not path.is_file():
+        return feeds
+    try:
+        mapping_conn = open_readonly(path)
+    except DatabaseUnavailable:
+        return feeds
+    try:
+        for name in missing:
+            feeds[name] = source_file_feeds(mapping_conn, name) or feeds[name]
+        return feeds
+    except sqlite3.Error:
+        return feeds
+    finally:
+        mapping_conn.close()
 
 
 def _api_columns(conn: sqlite3.Connection, project: str, object_id: str) -> list[dict]:
@@ -287,7 +326,12 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
         cache = request.app.state.catalog_cache
         _require_object(conn, project, object_id, cache)
         summary, object_name = _summary_for(conn, project, object_id, cache, export=True)
-        content = build_table_workbook(conn, project, object_name, summary, show_lookup_drivers=show_lookup_drivers)
+        source_tables = {source["object_name"] for column in summary["columns"] for source in column["sources"]}
+        feeds = _fpl_feeds(request, conn, project, source_tables)
+        content = build_table_workbook(
+            conn, project, object_name, summary,
+            show_lookup_drivers=show_lookup_drivers, fpl_feeds_by_table=feeds,
+        )
         return Response(
             content=content,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -420,8 +464,13 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
         return get_remaining_depth(conn, step_id)
 
     @app.get("/steps/{step_id}", response_model=schemas.StepDetailOut)
-    def step_detail(step_id: str, conn: sqlite3.Connection = Depends(get_conn)):
-        return get_step_detail(conn, step_id)
+    def step_detail(request: Request, step_id: str, conn: sqlite3.Connection = Depends(get_conn)):
+        detail = get_step_detail(conn, step_id)
+        project = request.query_params.get("project") or request.headers.get("X-Lineage-Project") or ""
+        source_table = detail["source"]["object_name"] or ""
+        feeds = _fpl_feeds(request, conn, project, {source_table})
+        detail["fpl_source_feeds"] = feeds.get(source_table, [])
+        return detail
 
     @app.get("/relations/{relation_id}", response_model=schemas.RelationDetailOut)
     def relation_detail(relation_id: str, conn: sqlite3.Connection = Depends(get_conn)):

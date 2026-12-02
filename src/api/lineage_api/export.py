@@ -84,22 +84,38 @@ def _lookup_path(target: str, route: list[dict[str, Any]]) -> CellRichText:
     return CellRichText(parts)
 
 
-def _summary_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]], show_lookup_drivers: bool = False) -> None:
+def _fpl_feed_columns(feeds: list[dict[str, Any]]) -> tuple[str, str]:
+    delivery_sets = dict.fromkeys(
+        feed["delivery_set"] or f"Processing unit {feed['par_processing_unit']}"
+        for feed in feeds
+    )
+    source_files = [feed["source_file_name"] for feed in feeds if feed["source_file_name"]]
+    return "\n".join(delivery_sets), "\n".join(source_files)
+
+
+def _summary_sheet(
+    wb: Workbook, object_name: str, columns: list[dict[str, Any]],
+    show_lookup_drivers: bool, fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
+) -> None:
     """One row per complete lineage path, or a note for a column without lineage."""
     sheet = wb.active
     sheet.title = "Summary"
-    sheet.append(["Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path"])
+    sheet.append([
+        "Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path",
+        "FPL Delivery set", "Source File Name",
+    ])
     for column in columns:
         sources = column["paths"] or [None]
         for source in sources:
             if source is None:
-                sheet.append([object_name, column["column_name"], "No lineage", "", "", "", ""])
+                sheet.append([object_name, column["column_name"], "No lineage", "", "", "", "", "", ""])
             else:
                 path = " ← ".join(
                     [f"{object_name}.{column['column_name']}", *(step["endpoint"] for step in source["route"])]
                 )
                 if show_lookup_drivers:
                     path = _lookup_path(f"{object_name}.{column['column_name']}", source["route"])
+                delivery_sets, source_files = _fpl_feed_columns(fpl_feeds_by_table.get(source["object_name"], []))
                 sheet.append([
                     object_name,
                     column["column_name"],
@@ -108,27 +124,33 @@ def _summary_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]
                     source["condition"] or "",
                     source["result_expression"] or "",
                     path,
+                    delivery_sets,
+                    source_files,
                 ])
             r = sheet.max_row
             sheet.cell(row=r, column=1).fill = _TARGET_FILL
             sheet.cell(row=r, column=2).fill = _TARGET_FILL
             sheet.cell(row=r, column=3).fill = _SOURCE_FILL
             sheet.cell(row=r, column=4).fill = _SOURCE_FILL
-    _style_sheet(sheet, [26, 24, 30, 26, 40, 40, 90])
+    _style_sheet(sheet, [26, 24, 30, 26, 40, 40, 90, 30, 80])
 
 
-def _mappings_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) -> None:
+def _mappings_sheet(
+    wb: Workbook, object_name: str, columns: list[dict[str, Any]],
+    fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
+) -> None:
     """One row per distinct target column / ultimate source combination."""
     sheet = wb.create_sheet("Mappings")
-    sheet.append(["Target object", "Target column", "Source object", "Source column"])
+    sheet.append(["Target object", "Target column", "Source object", "Source column", "FPL Delivery set", "Source File Name"])
     seen: set[tuple[str, str, str, str]] = set()
     for column in columns:
         for source in column["sources"]:
             row = (object_name, column["column_name"], source["object_name"], source["column_name"])
             if row not in seen:
                 seen.add(row)
-                sheet.append(row)
-    _style_sheet(sheet, [30, 26, 30, 26])
+                delivery_sets, source_files = _fpl_feed_columns(fpl_feeds_by_table.get(source["object_name"], []))
+                sheet.append((*row, delivery_sets, source_files))
+    _style_sheet(sheet, [30, 26, 30, 26, 30, 80])
 
 
 def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) -> None:
@@ -218,11 +240,12 @@ def _legend_sheet(wb: Workbook, conn: sqlite3.Connection, project: str) -> None:
 
 def build_table_workbook(
     conn: sqlite3.Connection, project: str, object_name: str, summary: dict[str, Any],
-    *, show_lookup_drivers: bool = False,
+    *, show_lookup_drivers: bool = False, fpl_feeds_by_table: dict[str, list[dict[str, Any]]] | None = None,
 ) -> bytes:
     wb = Workbook()
-    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers)
-    _mappings_sheet(wb, object_name, summary["columns"])
+    feeds_by_table = fpl_feeds_by_table or {}
+    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers, feeds_by_table)
+    _mappings_sheet(wb, object_name, summary["columns"], feeds_by_table)
     _steps_sheet(wb, object_name, summary["columns"])
     _legend_sheet(wb, conn, project)
     buffer = io.BytesIO()
