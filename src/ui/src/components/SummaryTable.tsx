@@ -73,6 +73,12 @@ function PathLine({ column, route, showLookupDrivers }: { column: string; route:
             >
               {node}
             </span>
+            {index > 0 && route[index - 1].bridge_project && (
+              <span className="staging-marker">
+                {route[index - 1].bridge_status === 'unresolved' ? 'Unresolved staging' : 'Staging'}
+                {' · '}{route[index - 1].project} → {route[index - 1].bridge_project}
+              </span>
+            )}
           </span>
         ))}
       </span>
@@ -80,13 +86,14 @@ function PathLine({ column, route, showLookupDrivers }: { column: string; route:
   )
 }
 
-function SourceLine({ source, onOpenDetail }: { source: SummarySource; onOpenDetail?: (stepId: string, trigger: HTMLElement) => void }) {
+function SourceLine({ source, onOpenDetail }: { source: SummarySource; onOpenDetail?: (stepId: string, trigger: HTMLElement, project?: string | null) => void }) {
   return (
     <li className="source-line">
       <span className="source-name">
         {source.object_name}.{source.column_name}
       </span>
-      <KindBadge kind={source.kind} />
+      {source.bridge_status === 'unresolved' ? <span className="badge flag">Unresolved staging</span> : <KindBadge kind={source.kind} />}
+      {source.project && <span className="badge muted">{source.project}</span>}
       {(source.condition || source.result_expression) && (
         <span className="card-expr">
           {source.condition && (
@@ -108,7 +115,7 @@ function SourceLine({ source, onOpenDetail }: { source: SummarySource; onOpenDet
           type="button"
           className="card-details"
           aria-label={`Details for ${source.object_name}.${source.column_name}`}
-          onClick={(event) => onOpenDetail(source.leaf_step_id!, event.currentTarget)}
+          onClick={(event) => onOpenDetail(source.leaf_step_id!, event.currentTarget, source.project)}
         >
           Details
         </button>
@@ -147,7 +154,7 @@ interface Props {
   onShowLookupDriversChange: (show: boolean) => void
   onOpenColumn: (column: SummaryColumn) => void
   onOpenGraph: (column: SummaryColumn) => void
-  onOpenDetail?: (stepId: string, trigger: HTMLElement) => void
+  onOpenDetail?: (stepId: string, trigger: HTMLElement, project?: string | null) => void
 }
 
 export function SummaryTable({ summary, showLookupDrivers, onShowLookupDriversChange, onOpenColumn, onOpenGraph, onOpenDetail }: Props) {

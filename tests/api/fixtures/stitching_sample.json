@@ -1,0 +1,1114 @@
+{
+  "GP_CLO": {
+    "schema": [
+      [
+        "business_lineage_step",
+        "CREATE TABLE business_lineage_step (\n    step_id TEXT NOT NULL PRIMARY KEY,\n    path_id TEXT NOT NULL,\n    lineage_level INTEGER NOT NULL,\n    is_terminal INTEGER NOT NULL DEFAULT 0,\n\n    root_target_object_id TEXT NOT NULL,\n    root_target_column_id TEXT NOT NULL,\n    root_target_object_name TEXT NOT NULL,\n    root_target_column_name TEXT NOT NULL,\n    root_target_is_edf_column INTEGER NOT NULL DEFAULT 0\n        CHECK (\n            root_target_is_edf_column IN (0, 1)\n        ),\n    relation_id TEXT NOT NULL,\n    relation_type TEXT NOT NULL,\n\n    source_object_id TEXT NOT NULL,\n    source_column_id TEXT NOT NULL,\n    source_object_name TEXT NOT NULL,\n    source_column_name TEXT NOT NULL,\n\n    target_object_id TEXT NOT NULL,\n    target_column_id TEXT NOT NULL,\n    target_object_name TEXT NOT NULL,\n    target_column_name TEXT NOT NULL,\n\n    component_id TEXT,\n    component_name TEXT,\n    component_type TEXT,\n\n    business_process_id TEXT,\n    business_process_name TEXT,\n\n    confidence_class TEXT,\n    confidence_reason_code TEXT,\n\n    traversal_path TEXT,\n    driving_expression TEXT,\n    result_expression TEXT,\n    expression_id TEXT,\n\n    hop_count INTEGER,\n    lineage_chain TEXT NOT NULL,\n    complete_lineage_path TEXT,\n    \n    relation_type_path TEXT,\n    component_path TEXT,\n    driving_expression_path TEXT,\n    result_expression_path TEXT,\n\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id),\n\n    FOREIGN KEY (root_target_object_id)\n        REFERENCES canonical_object (object_id),\n\n    FOREIGN KEY (root_target_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "business_lineage_step_contributor",
+        "CREATE TABLE business_lineage_step_contributor (\n    step_id TEXT NOT NULL,\n    relation_id TEXT NOT NULL,\n\n    PRIMARY KEY (\n        step_id,\n        relation_id\n    ),\n\n    FOREIGN KEY (step_id)\n        REFERENCES business_lineage_step (step_id)\n        ON DELETE CASCADE,\n\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id)\n)"
+      ],
+      [
+        "business_process",
+        "CREATE TABLE business_process (\n    business_process_id TEXT PRIMARY KEY,\n    project_name TEXT NOT NULL,\n    business_process_name TEXT NOT NULL,\n    revision_number TEXT,\n    evidence_id TEXT,\n    UNIQUE (project_name, business_process_name)\n)"
+      ],
+      [
+        "business_process_invocation",
+        "CREATE TABLE business_process_invocation (\n    invocation_id TEXT PRIMARY KEY,\n    calling_business_process_id TEXT NOT NULL,\n    call_component_id TEXT NOT NULL,\n    referenced_business_process_name TEXT NOT NULL,\n    referenced_project_name TEXT NOT NULL,\n    referenced_business_process_id TEXT,\n    resolution_status TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (calling_business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (call_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (referenced_business_process_id)\n        REFERENCES business_process (business_process_id)\n)"
+      ],
+      [
+        "canonical_column",
+        "CREATE TABLE canonical_column (\n    column_id TEXT PRIMARY KEY,\n    object_id TEXT NOT NULL,\n    column_name TEXT NOT NULL,\n    declared_type TEXT,\n    is_declared INTEGER NOT NULL DEFAULT 0 CHECK (is_declared IN (0, 1)),\n    is_inferred INTEGER NOT NULL DEFAULT 0 CHECK (is_inferred IN (0, 1)),\n    FOREIGN KEY (object_id)\n        REFERENCES canonical_object (object_id),\n    UNIQUE (object_id, column_name)\n)"
+      ],
+      [
+        "canonical_confidence",
+        "CREATE TABLE canonical_confidence (\n    relation_id TEXT PRIMARY KEY,\n    relation_type TEXT NOT NULL,\n    confidence_class TEXT NOT NULL CHECK (\n        confidence_class IN ('Explicit', 'Inferred')\n    ),\n    confidence_reason_code TEXT NOT NULL,\n    confidence_reason TEXT,\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id)\n)"
+      ],
+      [
+        "canonical_evidence",
+        "CREATE TABLE canonical_evidence (\n    evidence_id TEXT PRIMARY KEY,\n    assertion_id TEXT NOT NULL,\n    assertion_type TEXT NOT NULL,\n    business_process_id TEXT,\n    component_id TEXT,\n    source_metadata_locator TEXT NOT NULL,\n    construct_type TEXT,\n    expression_text TEXT,\n    parser_version TEXT NOT NULL,\n    extraction_run_id TEXT NOT NULL,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (extraction_run_id)\n        REFERENCES extraction_run (extraction_run_id)\n)"
+      ],
+      [
+        "canonical_object",
+        "CREATE TABLE canonical_object (\n    object_id TEXT PRIMARY KEY,\n    object_name TEXT NOT NULL,\n    object_type TEXT NOT NULL,\n    source_project TEXT NOT NULL,\n    UNIQUE (source_project, object_type, object_name)\n)"
+      ],
+      [
+        "column_relation",
+        "CREATE TABLE column_relation (\n    relation_id TEXT PRIMARY KEY,\n    relation_type TEXT NOT NULL,\n    component_id TEXT,\n    path_step_id TEXT,\n    connection_id TEXT,\n    source_object_id TEXT NOT NULL,\n    source_column_id TEXT NOT NULL,\n    target_object_id TEXT NOT NULL,\n    target_column_id TEXT NOT NULL,\n    expression_id TEXT,\n    traversal_path TEXT,\n    driving_expression TEXT,\n    result_expression TEXT,\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (path_step_id)\n        REFERENCES lineage_path_step (path_step_id),\n    FOREIGN KEY (connection_id)\n        REFERENCES component_connection (connection_id),\n    FOREIGN KEY (source_object_id)\n        REFERENCES canonical_object (object_id),\n    FOREIGN KEY (source_column_id)\n        REFERENCES canonical_column (column_id),\n    FOREIGN KEY (target_object_id)\n        REFERENCES canonical_object (object_id),\n    FOREIGN KEY (target_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "component",
+        "CREATE TABLE component (\n    component_id TEXT PRIMARY KEY,\n    business_process_id TEXT NOT NULL,\n    local_block_id TEXT NOT NULL,\n    component_type TEXT NOT NULL,\n    component_name TEXT,\n    is_active INTEGER,\n    is_visible INTEGER,\n    referenced_element_type TEXT,\n    referenced_element_name TEXT,\n    referenced_project_name TEXT,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    UNIQUE (business_process_id, local_block_id)\n)"
+      ],
+      [
+        "component_connection",
+        "CREATE TABLE component_connection (\n    connection_id TEXT PRIMARY KEY,\n    business_process_id TEXT NOT NULL,\n    raw_link_id TEXT,\n    from_component_id TEXT NOT NULL,\n    from_component_port_id TEXT NOT NULL,\n    to_component_id TEXT NOT NULL,\n    to_component_port_id TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (from_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (from_component_port_id)\n        REFERENCES component_port (component_port_id),\n    FOREIGN KEY (to_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (to_component_port_id)\n        REFERENCES component_port (component_port_id),\n    UNIQUE (\n        business_process_id,\n        from_component_id,\n        from_component_port_id,\n        to_component_id,\n        to_component_port_id\n    )\n)"
+      ],
+      [
+        "component_port",
+        "CREATE TABLE component_port (\n    component_port_id TEXT PRIMARY KEY,\n    component_id TEXT NOT NULL,\n    local_port_id TEXT NOT NULL,\n    direction TEXT,\n    branch_name TEXT,\n    cell_id TEXT,\n    object_id TEXT,\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (object_id)\n        REFERENCES canonical_object (object_id),\n    UNIQUE (component_id, local_port_id)\n)"
+      ],
+      [
+        "data_model_column_mapping",
+        "CREATE TABLE data_model_column_mapping (\n    column_id TEXT PRIMARY KEY,\n    data_model TEXT,\n    model_table_identifier TEXT,\n    workbook_path TEXT,\n    workbook_attribute_name TEXT,\n    business_description TEXT,\n    mapping_status TEXT NOT NULL CHECK (\n        mapping_status IN (\n            'MATCHED',\n            'MISSING',\n            'AMBIGUOUS',\n            'UNRESOLVED'\n        )\n    ),\n    workbook_locations_json TEXT NOT NULL DEFAULT '[]',\n    FOREIGN KEY (column_id)\n        REFERENCES canonical_column (column_id),\n    CHECK (\n        (mapping_status = 'MATCHED' AND business_description IS NOT NULL)\n        OR\n        (mapping_status <> 'MATCHED' AND business_description IS NULL)\n    )\n)"
+      ],
+      [
+        "edf_target_column",
+        "CREATE TABLE edf_target_column (\n    data_object_name TEXT NOT NULL,\n    column_name TEXT NOT NULL,\n\n    canonical_object_id TEXT,\n    canonical_column_id TEXT,\n\n    PRIMARY KEY (\n        data_object_name,\n        column_name\n    ),\n\n    FOREIGN KEY (canonical_object_id)\n        REFERENCES canonical_object (object_id),\n\n    FOREIGN KEY (canonical_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "expression_dependency",
+        "CREATE TABLE expression_dependency (\n    expression_dependency_id TEXT PRIMARY KEY,\n    expression_id TEXT NOT NULL,\n    relation_id TEXT,\n    component_id TEXT,\n    operand_object_id TEXT NOT NULL,\n    operand_column_id TEXT NOT NULL,\n    operand_order INTEGER,\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (operand_object_id)\n        REFERENCES canonical_object (object_id),\n    FOREIGN KEY (operand_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "extraction_issue",
+        "CREATE TABLE extraction_issue (\n    extraction_issue_id TEXT PRIMARY KEY,\n    extraction_run_id TEXT NOT NULL,\n    severity TEXT NOT NULL CHECK (severity IN ('INFO', 'WARNING', 'ERROR')),\n    reason_code TEXT NOT NULL,\n    message TEXT NOT NULL,\n    source_locator TEXT,\n    business_process_id TEXT,\n    component_id TEXT,\n    FOREIGN KEY (extraction_run_id)\n        REFERENCES extraction_run (extraction_run_id),\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id)\n)"
+      ],
+      [
+        "extraction_run",
+        "CREATE TABLE extraction_run (\n    extraction_run_id TEXT PRIMARY KEY,\n    source_file_name TEXT NOT NULL,\n    source_file_hash TEXT,\n    parser_version TEXT NOT NULL,\n    schema_version TEXT NOT NULL CHECK (schema_version = '1.0.0'),\n    identity_version TEXT NOT NULL CHECK (identity_version = 'IDV1'),\n    extraction_timestamp TEXT NOT NULL,\n    extraction_status TEXT NOT NULL\n)"
+      ],
+      [
+        "fpl_source_file_mapping",
+        "CREATE TABLE fpl_source_file_mapping (\n    par_source TEXT NOT NULL,\n    par_table_name TEXT NOT NULL,\n    par_processing_unit INTEGER NOT NULL,\n\n    portal_delivery_set TEXT,\n    portal_view_name TEXT,\n    fpl_source_reference TEXT,\n    fpl_table_name TEXT,\n    fpl_table_version TEXT,\n    workbook_system_in TEXT,\n    workbook_delivery_set_in TEXT,\n    workbook_table_in TEXT,\n    workbook_system_out TEXT,\n    workbook_delivery_set_out TEXT,\n    matched_table_out TEXT,\n    alias_used TEXT,\n    source_file_name TEXT,\n    source_system TEXT,\n    match_status TEXT NOT NULL CHECK (\n        match_status IN (\n            'EXACT',\n            'ALIASED',\n            'UNMATCHED',\n            'AMBIGUOUS',\n            'VIEW_NOT_FOUND',\n            'UNSUPPORTED_VIEW'\n        )\n    ),\n    workbook_row_numbers_json TEXT NOT NULL DEFAULT '[]',\n\n    PRIMARY KEY (\n        par_source,\n        par_table_name,\n        par_processing_unit\n    )\n)"
+      ],
+      [
+        "lineage_gap",
+        "CREATE TABLE lineage_gap (\n    lineage_gap_id TEXT PRIMARY KEY,\n    business_process_id TEXT,\n    path_id TEXT,\n    path_step_id TEXT,\n    component_id TEXT,\n    connection_id TEXT,\n    available_source_context TEXT,\n    available_target_context TEXT,\n    gap_reason_code TEXT NOT NULL,\n    explanation TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (path_id)\n        REFERENCES lineage_path (path_id),\n    FOREIGN KEY (path_step_id)\n        REFERENCES lineage_path_step (path_step_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (connection_id)\n        REFERENCES component_connection (connection_id)\n)"
+      ],
+      [
+        "lineage_path",
+        "CREATE TABLE lineage_path (\n    path_id TEXT PRIMARY KEY,\n    business_process_id TEXT NOT NULL,\n    source_component_id TEXT NOT NULL,\n    terminal_component_id TEXT NOT NULL,\n    path_classification TEXT NOT NULL CHECK (\n        path_classification IN (\n            'DATA',\n            'ERROR',\n            'CONTROL',\n            'UNCLASSIFIED'\n        )\n    ),\n    path_status TEXT NOT NULL,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (source_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (terminal_component_id)\n        REFERENCES component (component_id)\n)"
+      ],
+      [
+        "lineage_path_step",
+        "CREATE TABLE lineage_path_step (\n    path_step_id TEXT PRIMARY KEY,\n    path_id TEXT NOT NULL,\n    step_order INTEGER NOT NULL CHECK (step_order >= 0),\n    component_id TEXT NOT NULL,\n    incoming_connection_id TEXT,\n    outgoing_connection_id TEXT,\n    FOREIGN KEY (path_id)\n        REFERENCES lineage_path (path_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (incoming_connection_id)\n        REFERENCES component_connection (connection_id),\n    FOREIGN KEY (outgoing_connection_id)\n        REFERENCES component_connection (connection_id),\n    UNIQUE (path_id, step_order)\n)"
+      ],
+      [
+        "project_element_reference_context",
+        "CREATE TABLE project_element_reference_context (\n    reference_context_id TEXT PRIMARY KEY,\n    component_id TEXT,\n    referenced_name TEXT NOT NULL,\n    referenced_type TEXT NOT NULL,\n    source_project TEXT,\n    resolution_status TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id)\n)"
+      ]
+    ],
+    "tables": {
+      "business_lineage_step": {
+        "columns": [
+          "step_id",
+          "path_id",
+          "lineage_level",
+          "is_terminal",
+          "root_target_object_id",
+          "root_target_column_id",
+          "root_target_object_name",
+          "root_target_column_name",
+          "root_target_is_edf_column",
+          "relation_id",
+          "relation_type",
+          "source_object_id",
+          "source_column_id",
+          "source_object_name",
+          "source_column_name",
+          "target_object_id",
+          "target_column_id",
+          "target_object_name",
+          "target_column_name",
+          "component_id",
+          "component_name",
+          "component_type",
+          "business_process_id",
+          "business_process_name",
+          "confidence_class",
+          "confidence_reason_code",
+          "traversal_path",
+          "driving_expression",
+          "result_expression",
+          "expression_id",
+          "hop_count",
+          "lineage_chain",
+          "complete_lineage_path",
+          "relation_type_path",
+          "component_path",
+          "driving_expression_path",
+          "result_expression_path"
+        ],
+        "rows": [
+          [
+            "BLS_1211bf8351b3998de0aa4c64945d5a936081be7077958e9c1f5aee3cf8b66e00",
+            "MAP_106183cb0a56ef9567873aa60a4464d342346f3c8f4bdef3491df2d56ad7d212",
+            "0",
+            "0",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "PAR_ACCOUNTING_ENTRIES",
+            "ALT_CONTRACT_REF",
+            "1",
+            "MAP_106183cb0a56ef9567873aa60a4464d342346f3c8f4bdef3491df2d56ad7d212",
+            "EXPLICIT_INATTR",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "PAR_ACCOUNTING_ENTRIES",
+            "ALT_CONTRACT_REF",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "PAR_ACCOUNTING_ENTRIES",
+            "ALT_CONTRACT_REF",
+            "CMP_70d6193b0594ec7fc160eec33713ced26e0bb0e1b289ed423a974eabe00ade9d",
+            "PAR_ACCOUNTING_ENTRIES Get FSD Affiliate static_A",
+            "AptitudeServiceRuleCall",
+            "BPR_2fc7118e9cf14db3e8ec5e2ee52a05c726941ee4f67bd68bb1379ace8f476265",
+            "PAR_ACCOUNTING_ENTRIES Rates and Accounts",
+            "Explicit",
+            "EXPLICIT_INATTR",
+            null,
+            null,
+            null,
+            null,
+            "1",
+            "PAR_ACCOUNTING_ENTRIES.ALT_CONTRACT_REF <- PAR_ACCOUNTING_ENTRIES.ALT_CONTRACT_REF",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "BLS_1f5dd1f0151bb43d876c8a2d82c59613d1caffe738a8a09ff6251360cfda19b3",
+            "MAP_961b9951261ab61919005fb267a546923112796aad37d24b7d0400e78ea1b6ed",
+            "0",
+            "0",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "PAR_ACCOUNTING_ENTRIES",
+            "ALT_CONTRACT_REF",
+            "1",
+            "MAP_961b9951261ab61919005fb267a546923112796aad37d24b7d0400e78ea1b6ed",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "OBJ_2b2f7b684b02a1fcd367944eee7ab76af4c21c7ce50e02e6f505039cf952b495",
+            "COL_7b483aaeb4d11d9acd62b41414ca38497d7cd87c00c36517c352707ca5e4822f",
+            "AR_PAR_LOAN_EVENTS",
+            "CONTRACT_ID",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "PAR_ACCOUNTING_ENTRIES",
+            "ALT_CONTRACT_REF",
+            "CMP_930757512f5efe4c1d99ac429c4bfe74fbf3d0694bc36a1900e160ac65dd5962",
+            "AR_PAR_LOAN_EVENTS_TO_PAR_ACCOUNTING_ENTRIES",
+            "AptitudeServiceTransformation",
+            "BPR_6dff0826795e06fbc10c9cc2a11b7150e84ab1544d80aafeae4ec1cc2b5d91fd",
+            "AR_LOAN_ACCOUNTING",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null,
+            null,
+            null,
+            null,
+            "1",
+            "PAR_ACCOUNTING_ENTRIES.ALT_CONTRACT_REF <- AR_PAR_LOAN_EVENTS.CONTRACT_ID",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "BLS_f295045e074e03d55e60bfefedcc20e9a2bb21838586d39c586c7011e08bb074",
+            "MAP_d484e9f9c00420fe49c937a8685b3ff48d65d7ac10d2beb7fe9380a98bd47c74",
+            "0",
+            "0",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "PAR_ACCOUNTING_ENTRIES",
+            "ALT_CONTRACT_REF",
+            "1",
+            "MAP_d484e9f9c00420fe49c937a8685b3ff48d65d7ac10d2beb7fe9380a98bd47c74",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "OBJ_2b2f7b684b02a1fcd367944eee7ab76af4c21c7ce50e02e6f505039cf952b495",
+            "COL_63ef98904aaced4fb019051159bdfa4a6a67e28b4331cb6f550cb1103f0d0035",
+            "AR_PAR_LOAN_EVENTS",
+            "TECH_REF",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "PAR_ACCOUNTING_ENTRIES",
+            "ALT_CONTRACT_REF",
+            "CMP_930757512f5efe4c1d99ac429c4bfe74fbf3d0694bc36a1900e160ac65dd5962",
+            "AR_PAR_LOAN_EVENTS_TO_PAR_ACCOUNTING_ENTRIES",
+            "AptitudeServiceTransformation",
+            "BPR_6dff0826795e06fbc10c9cc2a11b7150e84ab1544d80aafeae4ec1cc2b5d91fd",
+            "AR_LOAN_ACCOUNTING",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null,
+            null,
+            null,
+            null,
+            "1",
+            "PAR_ACCOUNTING_ENTRIES.ALT_CONTRACT_REF <- AR_PAR_LOAN_EVENTS.TECH_REF",
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "business_lineage_step_contributor": {
+        "columns": [
+          "step_id",
+          "relation_id"
+        ],
+        "rows": [
+          [
+            "BLS_1211bf8351b3998de0aa4c64945d5a936081be7077958e9c1f5aee3cf8b66e00",
+            "MAP_106183cb0a56ef9567873aa60a4464d342346f3c8f4bdef3491df2d56ad7d212"
+          ],
+          [
+            "BLS_1211bf8351b3998de0aa4c64945d5a936081be7077958e9c1f5aee3cf8b66e00",
+            "MAP_7bb53a3817f7dc07c43c1d7e92305af11c9cef86a5f929a3dbcede524651c1fd"
+          ],
+          [
+            "BLS_1f5dd1f0151bb43d876c8a2d82c59613d1caffe738a8a09ff6251360cfda19b3",
+            "MAP_961b9951261ab61919005fb267a546923112796aad37d24b7d0400e78ea1b6ed"
+          ],
+          [
+            "BLS_f295045e074e03d55e60bfefedcc20e9a2bb21838586d39c586c7011e08bb074",
+            "MAP_d484e9f9c00420fe49c937a8685b3ff48d65d7ac10d2beb7fe9380a98bd47c74"
+          ]
+        ]
+      },
+      "column_relation": {
+        "columns": [
+          "relation_id",
+          "relation_type",
+          "component_id",
+          "path_step_id",
+          "connection_id",
+          "source_object_id",
+          "source_column_id",
+          "target_object_id",
+          "target_column_id",
+          "expression_id",
+          "traversal_path",
+          "driving_expression",
+          "result_expression"
+        ],
+        "rows": [
+          [
+            "MAP_106183cb0a56ef9567873aa60a4464d342346f3c8f4bdef3491df2d56ad7d212",
+            "EXPLICIT_INATTR",
+            "CMP_70d6193b0594ec7fc160eec33713ced26e0bb0e1b289ed423a974eabe00ade9d",
+            null,
+            null,
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "MAP_7bb53a3817f7dc07c43c1d7e92305af11c9cef86a5f929a3dbcede524651c1fd",
+            "EXPLICIT_INATTR",
+            "CMP_571d1b8a9cc552bd4aec45cb1cfbcbaed5b70a58dc4931d4e720666d349868cc",
+            null,
+            null,
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "MAP_961b9951261ab61919005fb267a546923112796aad37d24b7d0400e78ea1b6ed",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "CMP_930757512f5efe4c1d99ac429c4bfe74fbf3d0694bc36a1900e160ac65dd5962",
+            null,
+            null,
+            "OBJ_2b2f7b684b02a1fcd367944eee7ab76af4c21c7ce50e02e6f505039cf952b495",
+            "COL_7b483aaeb4d11d9acd62b41414ca38497d7cd87c00c36517c352707ca5e4822f",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "MAP_d484e9f9c00420fe49c937a8685b3ff48d65d7ac10d2beb7fe9380a98bd47c74",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "CMP_930757512f5efe4c1d99ac429c4bfe74fbf3d0694bc36a1900e160ac65dd5962",
+            null,
+            null,
+            "OBJ_2b2f7b684b02a1fcd367944eee7ab76af4c21c7ce50e02e6f505039cf952b495",
+            "COL_63ef98904aaced4fb019051159bdfa4a6a67e28b4331cb6f550cb1103f0d0035",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "component": {
+        "columns": [
+          "component_id",
+          "business_process_id",
+          "local_block_id",
+          "component_type",
+          "component_name",
+          "is_active",
+          "is_visible",
+          "referenced_element_type",
+          "referenced_element_name",
+          "referenced_project_name"
+        ],
+        "rows": [
+          [
+            "CMP_571d1b8a9cc552bd4aec45cb1cfbcbaed5b70a58dc4931d4e720666d349868cc",
+            "BPR_2fc7118e9cf14db3e8ec5e2ee52a05c726941ee4f67bd68bb1379ace8f476265",
+            "96",
+            "AptitudeServiceRuleCall",
+            "PAR_ACCOUNTING_ENTRIES Get FSD Affiliate static_B",
+            "1",
+            "1",
+            "Rule",
+            "PAR_ACCOUNTING_ENTRIES Get FSD Affiliate static_B",
+            "GP_SHARED"
+          ],
+          [
+            "CMP_57896d13835f7ee39743497858650699b2c35d8b0ff7d35df5b78082e2a9d9e3",
+            "BPR_74782fd9c3dd3feb6865f4b63c46739cd76dd97074d271eb49b09bd7ff835cd0",
+            "4",
+            "AptitudeServiceTarget",
+            "PAR_ACCOUNTING_ENTRIES",
+            "1",
+            "1",
+            "Target",
+            "PAR_ACCOUNTING_ENTRIES",
+            "GP_SHARED"
+          ],
+          [
+            "CMP_70d6193b0594ec7fc160eec33713ced26e0bb0e1b289ed423a974eabe00ade9d",
+            "BPR_2fc7118e9cf14db3e8ec5e2ee52a05c726941ee4f67bd68bb1379ace8f476265",
+            "98",
+            "AptitudeServiceRuleCall",
+            "PAR_ACCOUNTING_ENTRIES Get FSD Affiliate static_A",
+            "1",
+            "1",
+            "Rule",
+            "PAR_ACCOUNTING_ENTRIES Get FSD Affiliate static_A",
+            "GP_SHARED"
+          ],
+          [
+            "CMP_930757512f5efe4c1d99ac429c4bfe74fbf3d0694bc36a1900e160ac65dd5962",
+            "BPR_6dff0826795e06fbc10c9cc2a11b7150e84ab1544d80aafeae4ec1cc2b5d91fd",
+            "36",
+            "AptitudeServiceTransformation",
+            "AR_PAR_LOAN_EVENTS_TO_PAR_ACCOUNTING_ENTRIES",
+            "1",
+            "1",
+            "TransformationNode",
+            "AR_PAR_LOAN_EVENTS_TO_PAR_ACCOUNTING_ENTRIES",
+            "GP_CLO"
+          ],
+          [
+            "CMP_b26b104f3d37e2189a1294b4bbcf4553d3a535831a5697144ca14f77aa557461",
+            "BPR_2fc7118e9cf14db3e8ec5e2ee52a05c726941ee4f67bd68bb1379ace8f476265",
+            "4",
+            "AptitudeServiceTarget",
+            "PAR_ACCOUNTING_ENTRIES",
+            "1",
+            "1",
+            "Target",
+            "PAR_ACCOUNTING_ENTRIES",
+            "GP_SHARED"
+          ],
+          [
+            "CMP_ba87832c33218078eed8d8e5836e35e6bdb76cc55cc5af95505d8310f05b2e53",
+            "BPR_6dff0826795e06fbc10c9cc2a11b7150e84ab1544d80aafeae4ec1cc2b5d91fd",
+            "75",
+            "AptitudeServiceBlock",
+            "PAR_ACCOUNTING_ENTRIES Rates and Accounts Multi-GAAP",
+            "1",
+            "1",
+            "BusinessProcess",
+            "PAR_ACCOUNTING_ENTRIES Rates and Accounts Multi-GAAP",
+            "GP_SHARED"
+          ]
+        ]
+      },
+      "business_process": {
+        "columns": [
+          "business_process_id",
+          "project_name",
+          "business_process_name",
+          "revision_number",
+          "evidence_id"
+        ],
+        "rows": [
+          [
+            "BPR_2fc7118e9cf14db3e8ec5e2ee52a05c726941ee4f67bd68bb1379ace8f476265",
+            "GP_SHARED",
+            "PAR_ACCOUNTING_ENTRIES Rates and Accounts",
+            "155",
+            "EVD_2e8fc0f0d0f65f3b677255d8d80568b06f1d71e0448acb0ca8dd964cf51afe59"
+          ],
+          [
+            "BPR_6dff0826795e06fbc10c9cc2a11b7150e84ab1544d80aafeae4ec1cc2b5d91fd",
+            "GP_CLO",
+            "AR_LOAN_ACCOUNTING",
+            "4",
+            "EVD_4c28697d363b88d466ca794341d8e63c3d53d48947aa66697193691d1f67d0e0"
+          ],
+          [
+            "BPR_74782fd9c3dd3feb6865f4b63c46739cd76dd97074d271eb49b09bd7ff835cd0",
+            "GP_SHARED",
+            "PAR_ACCOUNTING_ENTRIES Rates and Accounts Multi-GAAP",
+            "7",
+            "EVD_d19d6bf3d2cb613eb02aa2cea123d219762c67f059902f140d30d77a8e1c5342"
+          ]
+        ]
+      },
+      "canonical_column": {
+        "columns": [
+          "column_id",
+          "object_id",
+          "column_name",
+          "declared_type",
+          "is_declared",
+          "is_inferred"
+        ],
+        "rows": [
+          [
+            "COL_63ef98904aaced4fb019051159bdfa4a6a67e28b4331cb6f550cb1103f0d0035",
+            "OBJ_2b2f7b684b02a1fcd367944eee7ab76af4c21c7ce50e02e6f505039cf952b495",
+            "TECH_REF",
+            null,
+            "1",
+            "0"
+          ],
+          [
+            "COL_7b483aaeb4d11d9acd62b41414ca38497d7cd87c00c36517c352707ca5e4822f",
+            "OBJ_2b2f7b684b02a1fcd367944eee7ab76af4c21c7ce50e02e6f505039cf952b495",
+            "CONTRACT_ID",
+            null,
+            "1",
+            "0"
+          ],
+          [
+            "COL_e003a4ea02d56f566f6184923092c37cd5201782152f3b0a7735e9ae97b91e46",
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "ALT_CONTRACT_REF",
+            null,
+            "1",
+            "0"
+          ]
+        ]
+      },
+      "canonical_object": {
+        "columns": [
+          "object_id",
+          "object_name",
+          "object_type",
+          "source_project"
+        ],
+        "rows": [
+          [
+            "OBJ_2b2f7b684b02a1fcd367944eee7ab76af4c21c7ce50e02e6f505039cf952b495",
+            "AR_PAR_LOAN_EVENTS",
+            "DataObject",
+            "GP_CLO"
+          ],
+          [
+            "OBJ_fa8a802b34f1aec244a9c8b06d1db5d98a24a3a004d5b910adfae05b81a27f76",
+            "PAR_ACCOUNTING_ENTRIES",
+            "DataObject",
+            "GP_CLO"
+          ]
+        ]
+      },
+      "canonical_confidence": {
+        "columns": [
+          "relation_id",
+          "relation_type",
+          "confidence_class",
+          "confidence_reason_code",
+          "confidence_reason"
+        ],
+        "rows": [
+          [
+            "MAP_106183cb0a56ef9567873aa60a4464d342346f3c8f4bdef3491df2d56ad7d212",
+            "EXPLICIT_INATTR",
+            "Explicit",
+            "EXPLICIT_INATTR",
+            null
+          ],
+          [
+            "MAP_7bb53a3817f7dc07c43c1d7e92305af11c9cef86a5f929a3dbcede524651c1fd",
+            "EXPLICIT_INATTR",
+            "Explicit",
+            "EXPLICIT_INATTR",
+            null
+          ],
+          [
+            "MAP_961b9951261ab61919005fb267a546923112796aad37d24b7d0400e78ea1b6ed",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null
+          ],
+          [
+            "MAP_d484e9f9c00420fe49c937a8685b3ff48d65d7ac10d2beb7fe9380a98bd47c74",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null
+          ]
+        ]
+      },
+      "business_process_invocation": {
+        "columns": [
+          "invocation_id",
+          "calling_business_process_id",
+          "call_component_id",
+          "referenced_business_process_name",
+          "referenced_project_name",
+          "referenced_business_process_id",
+          "resolution_status",
+          "evidence_id"
+        ],
+        "rows": [
+          [
+            "INV_47383a0c2921a99e323c64ed940c8be54d49d31427d194da04dc493d26736a40",
+            "BPR_6dff0826795e06fbc10c9cc2a11b7150e84ab1544d80aafeae4ec1cc2b5d91fd",
+            "CMP_ba87832c33218078eed8d8e5836e35e6bdb76cc55cc5af95505d8310f05b2e53",
+            "PAR_ACCOUNTING_ENTRIES Rates and Accounts Multi-GAAP",
+            "GP_SHARED",
+            "BPR_74782fd9c3dd3feb6865f4b63c46739cd76dd97074d271eb49b09bd7ff835cd0",
+            "RESOLVED",
+            "EVD_c734b1f130efcbb3789554e5e0ce8988fffda5b5d4b3db8343884bc5fef0ce65"
+          ]
+        ]
+      }
+    }
+  },
+  "SP_CLO": {
+    "schema": [
+      [
+        "business_lineage_step",
+        "CREATE TABLE business_lineage_step (\n    step_id TEXT NOT NULL PRIMARY KEY,\n    path_id TEXT NOT NULL,\n    lineage_level INTEGER NOT NULL,\n    is_terminal INTEGER NOT NULL DEFAULT 0,\n\n    root_target_object_id TEXT NOT NULL,\n    root_target_column_id TEXT NOT NULL,\n    root_target_object_name TEXT NOT NULL,\n    root_target_column_name TEXT NOT NULL,\n    root_target_is_edf_column INTEGER NOT NULL DEFAULT 0\n        CHECK (\n            root_target_is_edf_column IN (0, 1)\n        ),\n    relation_id TEXT NOT NULL,\n    relation_type TEXT NOT NULL,\n\n    source_object_id TEXT NOT NULL,\n    source_column_id TEXT NOT NULL,\n    source_object_name TEXT NOT NULL,\n    source_column_name TEXT NOT NULL,\n\n    target_object_id TEXT NOT NULL,\n    target_column_id TEXT NOT NULL,\n    target_object_name TEXT NOT NULL,\n    target_column_name TEXT NOT NULL,\n\n    component_id TEXT,\n    component_name TEXT,\n    component_type TEXT,\n\n    business_process_id TEXT,\n    business_process_name TEXT,\n\n    confidence_class TEXT,\n    confidence_reason_code TEXT,\n\n    traversal_path TEXT,\n    driving_expression TEXT,\n    result_expression TEXT,\n    expression_id TEXT,\n\n    hop_count INTEGER,\n    lineage_chain TEXT NOT NULL,\n    complete_lineage_path TEXT,\n    \n    relation_type_path TEXT,\n    component_path TEXT,\n    driving_expression_path TEXT,\n    result_expression_path TEXT,\n\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id),\n\n    FOREIGN KEY (root_target_object_id)\n        REFERENCES canonical_object (object_id),\n\n    FOREIGN KEY (root_target_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "business_lineage_step_contributor",
+        "CREATE TABLE business_lineage_step_contributor (\n    step_id TEXT NOT NULL,\n    relation_id TEXT NOT NULL,\n\n    PRIMARY KEY (\n        step_id,\n        relation_id\n    ),\n\n    FOREIGN KEY (step_id)\n        REFERENCES business_lineage_step (step_id)\n        ON DELETE CASCADE,\n\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id)\n)"
+      ],
+      [
+        "business_process",
+        "CREATE TABLE business_process (\n    business_process_id TEXT PRIMARY KEY,\n    project_name TEXT NOT NULL,\n    business_process_name TEXT NOT NULL,\n    revision_number TEXT,\n    evidence_id TEXT,\n    UNIQUE (project_name, business_process_name)\n)"
+      ],
+      [
+        "business_process_invocation",
+        "CREATE TABLE business_process_invocation (\n    invocation_id TEXT PRIMARY KEY,\n    calling_business_process_id TEXT NOT NULL,\n    call_component_id TEXT NOT NULL,\n    referenced_business_process_name TEXT NOT NULL,\n    referenced_project_name TEXT NOT NULL,\n    referenced_business_process_id TEXT,\n    resolution_status TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (calling_business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (call_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (referenced_business_process_id)\n        REFERENCES business_process (business_process_id)\n)"
+      ],
+      [
+        "canonical_column",
+        "CREATE TABLE canonical_column (\n    column_id TEXT PRIMARY KEY,\n    object_id TEXT NOT NULL,\n    column_name TEXT NOT NULL,\n    declared_type TEXT,\n    is_declared INTEGER NOT NULL DEFAULT 0 CHECK (is_declared IN (0, 1)),\n    is_inferred INTEGER NOT NULL DEFAULT 0 CHECK (is_inferred IN (0, 1)),\n    FOREIGN KEY (object_id)\n        REFERENCES canonical_object (object_id),\n    UNIQUE (object_id, column_name)\n)"
+      ],
+      [
+        "canonical_confidence",
+        "CREATE TABLE canonical_confidence (\n    relation_id TEXT PRIMARY KEY,\n    relation_type TEXT NOT NULL,\n    confidence_class TEXT NOT NULL CHECK (\n        confidence_class IN ('Explicit', 'Inferred')\n    ),\n    confidence_reason_code TEXT NOT NULL,\n    confidence_reason TEXT,\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id)\n)"
+      ],
+      [
+        "canonical_evidence",
+        "CREATE TABLE canonical_evidence (\n    evidence_id TEXT PRIMARY KEY,\n    assertion_id TEXT NOT NULL,\n    assertion_type TEXT NOT NULL,\n    business_process_id TEXT,\n    component_id TEXT,\n    source_metadata_locator TEXT NOT NULL,\n    construct_type TEXT,\n    expression_text TEXT,\n    parser_version TEXT NOT NULL,\n    extraction_run_id TEXT NOT NULL,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (extraction_run_id)\n        REFERENCES extraction_run (extraction_run_id)\n)"
+      ],
+      [
+        "canonical_object",
+        "CREATE TABLE canonical_object (\n    object_id TEXT PRIMARY KEY,\n    object_name TEXT NOT NULL,\n    object_type TEXT NOT NULL,\n    source_project TEXT NOT NULL,\n    UNIQUE (source_project, object_type, object_name)\n)"
+      ],
+      [
+        "column_relation",
+        "CREATE TABLE column_relation (\n    relation_id TEXT PRIMARY KEY,\n    relation_type TEXT NOT NULL,\n    component_id TEXT,\n    path_step_id TEXT,\n    connection_id TEXT,\n    source_object_id TEXT NOT NULL,\n    source_column_id TEXT NOT NULL,\n    target_object_id TEXT NOT NULL,\n    target_column_id TEXT NOT NULL,\n    expression_id TEXT,\n    traversal_path TEXT,\n    driving_expression TEXT,\n    result_expression TEXT,\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (path_step_id)\n        REFERENCES lineage_path_step (path_step_id),\n    FOREIGN KEY (connection_id)\n        REFERENCES component_connection (connection_id),\n    FOREIGN KEY (source_object_id)\n        REFERENCES canonical_object (object_id),\n    FOREIGN KEY (source_column_id)\n        REFERENCES canonical_column (column_id),\n    FOREIGN KEY (target_object_id)\n        REFERENCES canonical_object (object_id),\n    FOREIGN KEY (target_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "component",
+        "CREATE TABLE component (\n    component_id TEXT PRIMARY KEY,\n    business_process_id TEXT NOT NULL,\n    local_block_id TEXT NOT NULL,\n    component_type TEXT NOT NULL,\n    component_name TEXT,\n    is_active INTEGER,\n    is_visible INTEGER,\n    referenced_element_type TEXT,\n    referenced_element_name TEXT,\n    referenced_project_name TEXT,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    UNIQUE (business_process_id, local_block_id)\n)"
+      ],
+      [
+        "component_connection",
+        "CREATE TABLE component_connection (\n    connection_id TEXT PRIMARY KEY,\n    business_process_id TEXT NOT NULL,\n    raw_link_id TEXT,\n    from_component_id TEXT NOT NULL,\n    from_component_port_id TEXT NOT NULL,\n    to_component_id TEXT NOT NULL,\n    to_component_port_id TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (from_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (from_component_port_id)\n        REFERENCES component_port (component_port_id),\n    FOREIGN KEY (to_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (to_component_port_id)\n        REFERENCES component_port (component_port_id),\n    UNIQUE (\n        business_process_id,\n        from_component_id,\n        from_component_port_id,\n        to_component_id,\n        to_component_port_id\n    )\n)"
+      ],
+      [
+        "component_port",
+        "CREATE TABLE component_port (\n    component_port_id TEXT PRIMARY KEY,\n    component_id TEXT NOT NULL,\n    local_port_id TEXT NOT NULL,\n    direction TEXT,\n    branch_name TEXT,\n    cell_id TEXT,\n    object_id TEXT,\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (object_id)\n        REFERENCES canonical_object (object_id),\n    UNIQUE (component_id, local_port_id)\n)"
+      ],
+      [
+        "data_model_column_mapping",
+        "CREATE TABLE data_model_column_mapping (\n    column_id TEXT PRIMARY KEY,\n    data_model TEXT,\n    model_table_identifier TEXT,\n    workbook_path TEXT,\n    workbook_attribute_name TEXT,\n    business_description TEXT,\n    mapping_status TEXT NOT NULL CHECK (\n        mapping_status IN (\n            'MATCHED',\n            'MISSING',\n            'AMBIGUOUS',\n            'UNRESOLVED'\n        )\n    ),\n    workbook_locations_json TEXT NOT NULL DEFAULT '[]',\n    FOREIGN KEY (column_id)\n        REFERENCES canonical_column (column_id),\n    CHECK (\n        (mapping_status = 'MATCHED' AND business_description IS NOT NULL)\n        OR\n        (mapping_status <> 'MATCHED' AND business_description IS NULL)\n    )\n)"
+      ],
+      [
+        "edf_target_column",
+        "CREATE TABLE edf_target_column (\n    data_object_name TEXT NOT NULL,\n    column_name TEXT NOT NULL,\n\n    canonical_object_id TEXT,\n    canonical_column_id TEXT,\n\n    PRIMARY KEY (\n        data_object_name,\n        column_name\n    ),\n\n    FOREIGN KEY (canonical_object_id)\n        REFERENCES canonical_object (object_id),\n\n    FOREIGN KEY (canonical_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "expression_dependency",
+        "CREATE TABLE expression_dependency (\n    expression_dependency_id TEXT PRIMARY KEY,\n    expression_id TEXT NOT NULL,\n    relation_id TEXT,\n    component_id TEXT,\n    operand_object_id TEXT NOT NULL,\n    operand_column_id TEXT NOT NULL,\n    operand_order INTEGER,\n    FOREIGN KEY (relation_id)\n        REFERENCES column_relation (relation_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (operand_object_id)\n        REFERENCES canonical_object (object_id),\n    FOREIGN KEY (operand_column_id)\n        REFERENCES canonical_column (column_id)\n)"
+      ],
+      [
+        "extraction_issue",
+        "CREATE TABLE extraction_issue (\n    extraction_issue_id TEXT PRIMARY KEY,\n    extraction_run_id TEXT NOT NULL,\n    severity TEXT NOT NULL CHECK (severity IN ('INFO', 'WARNING', 'ERROR')),\n    reason_code TEXT NOT NULL,\n    message TEXT NOT NULL,\n    source_locator TEXT,\n    business_process_id TEXT,\n    component_id TEXT,\n    FOREIGN KEY (extraction_run_id)\n        REFERENCES extraction_run (extraction_run_id),\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id)\n)"
+      ],
+      [
+        "extraction_run",
+        "CREATE TABLE extraction_run (\n    extraction_run_id TEXT PRIMARY KEY,\n    source_file_name TEXT NOT NULL,\n    source_file_hash TEXT,\n    parser_version TEXT NOT NULL,\n    schema_version TEXT NOT NULL CHECK (schema_version = '1.0.0'),\n    identity_version TEXT NOT NULL CHECK (identity_version = 'IDV1'),\n    extraction_timestamp TEXT NOT NULL,\n    extraction_status TEXT NOT NULL\n)"
+      ],
+      [
+        "fpl_source_file_mapping",
+        "CREATE TABLE fpl_source_file_mapping (\n    par_source TEXT NOT NULL,\n    par_table_name TEXT NOT NULL,\n    par_processing_unit INTEGER NOT NULL,\n\n    portal_delivery_set TEXT,\n    portal_view_name TEXT,\n    fpl_source_reference TEXT,\n    fpl_table_name TEXT,\n    fpl_table_version TEXT,\n    workbook_system_in TEXT,\n    workbook_delivery_set_in TEXT,\n    workbook_table_in TEXT,\n    workbook_system_out TEXT,\n    workbook_delivery_set_out TEXT,\n    matched_table_out TEXT,\n    alias_used TEXT,\n    source_file_name TEXT,\n    source_system TEXT,\n    match_status TEXT NOT NULL CHECK (\n        match_status IN (\n            'EXACT',\n            'ALIASED',\n            'UNMATCHED',\n            'AMBIGUOUS',\n            'VIEW_NOT_FOUND',\n            'UNSUPPORTED_VIEW'\n        )\n    ),\n    workbook_row_numbers_json TEXT NOT NULL DEFAULT '[]',\n\n    PRIMARY KEY (\n        par_source,\n        par_table_name,\n        par_processing_unit\n    )\n)"
+      ],
+      [
+        "lineage_gap",
+        "CREATE TABLE lineage_gap (\n    lineage_gap_id TEXT PRIMARY KEY,\n    business_process_id TEXT,\n    path_id TEXT,\n    path_step_id TEXT,\n    component_id TEXT,\n    connection_id TEXT,\n    available_source_context TEXT,\n    available_target_context TEXT,\n    gap_reason_code TEXT NOT NULL,\n    explanation TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (path_id)\n        REFERENCES lineage_path (path_id),\n    FOREIGN KEY (path_step_id)\n        REFERENCES lineage_path_step (path_step_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (connection_id)\n        REFERENCES component_connection (connection_id)\n)"
+      ],
+      [
+        "lineage_path",
+        "CREATE TABLE lineage_path (\n    path_id TEXT PRIMARY KEY,\n    business_process_id TEXT NOT NULL,\n    source_component_id TEXT NOT NULL,\n    terminal_component_id TEXT NOT NULL,\n    path_classification TEXT NOT NULL CHECK (\n        path_classification IN (\n            'DATA',\n            'ERROR',\n            'CONTROL',\n            'UNCLASSIFIED'\n        )\n    ),\n    path_status TEXT NOT NULL,\n    FOREIGN KEY (business_process_id)\n        REFERENCES business_process (business_process_id),\n    FOREIGN KEY (source_component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (terminal_component_id)\n        REFERENCES component (component_id)\n)"
+      ],
+      [
+        "lineage_path_step",
+        "CREATE TABLE lineage_path_step (\n    path_step_id TEXT PRIMARY KEY,\n    path_id TEXT NOT NULL,\n    step_order INTEGER NOT NULL CHECK (step_order >= 0),\n    component_id TEXT NOT NULL,\n    incoming_connection_id TEXT,\n    outgoing_connection_id TEXT,\n    FOREIGN KEY (path_id)\n        REFERENCES lineage_path (path_id),\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id),\n    FOREIGN KEY (incoming_connection_id)\n        REFERENCES component_connection (connection_id),\n    FOREIGN KEY (outgoing_connection_id)\n        REFERENCES component_connection (connection_id),\n    UNIQUE (path_id, step_order)\n)"
+      ],
+      [
+        "project_element_reference_context",
+        "CREATE TABLE project_element_reference_context (\n    reference_context_id TEXT PRIMARY KEY,\n    component_id TEXT,\n    referenced_name TEXT NOT NULL,\n    referenced_type TEXT NOT NULL,\n    source_project TEXT,\n    resolution_status TEXT NOT NULL,\n    evidence_id TEXT,\n    FOREIGN KEY (component_id)\n        REFERENCES component (component_id)\n)"
+      ]
+    ],
+    "tables": {
+      "business_lineage_step": {
+        "columns": [
+          "step_id",
+          "path_id",
+          "lineage_level",
+          "is_terminal",
+          "root_target_object_id",
+          "root_target_column_id",
+          "root_target_object_name",
+          "root_target_column_name",
+          "root_target_is_edf_column",
+          "relation_id",
+          "relation_type",
+          "source_object_id",
+          "source_column_id",
+          "source_object_name",
+          "source_column_name",
+          "target_object_id",
+          "target_column_id",
+          "target_object_name",
+          "target_column_name",
+          "component_id",
+          "component_name",
+          "component_type",
+          "business_process_id",
+          "business_process_name",
+          "confidence_class",
+          "confidence_reason_code",
+          "traversal_path",
+          "driving_expression",
+          "result_expression",
+          "expression_id",
+          "hop_count",
+          "lineage_chain",
+          "complete_lineage_path",
+          "relation_type_path",
+          "component_path",
+          "driving_expression_path",
+          "result_expression_path"
+        ],
+        "rows": [
+          [
+            "BLS_4d2583c753c58c41301150908c412d9dc25af89e32e06beec3e19207e358c486",
+            "MAP_8f4607d37a4aae53e0e704d395aa2302a12c7204eb3e3a952640759b8e81f290",
+            "0",
+            "0",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "COL_0b28d5ddee95fbbe8e2c097f750e6e778f7b93320fbd23ba33de80b19280f6ec",
+            "AR_PAR_LOAN_EVENTS",
+            "TECH_REF",
+            "1",
+            "MAP_8f4607d37a4aae53e0e704d395aa2302a12c7204eb3e3a952640759b8e81f290",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_7b06109dc0d5accd9ea2f6ebe7d6f277ff4e71063f062c063d0201e1566ae621",
+            "AR_CLO_ACCOUNTING_EVENTS",
+            "e_technical_reference",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "COL_0b28d5ddee95fbbe8e2c097f750e6e778f7b93320fbd23ba33de80b19280f6ec",
+            "AR_PAR_LOAN_EVENTS",
+            "TECH_REF",
+            "CMP_2445e86ede612ae5ceee364e09732e6da00f6a800c244ba8b1268cc18c04364d",
+            "CLO_AR_LOAN Mapping",
+            "AptitudeServiceTransformation",
+            "BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5",
+            "AR_CLO_EVENT_PROCESSING",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null,
+            null,
+            null,
+            null,
+            "1",
+            "AR_PAR_LOAN_EVENTS.TECH_REF <- AR_CLO_ACCOUNTING_EVENTS.e_technical_reference",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "BLS_ce2ab446c9497262e6ee2a22b1a94841a2f3c406c28b3b0cb8ca2180313ba13a",
+            "MAP_aa9ec7747b45ab8ea61df1637db08f490543f694c5f566ce5868745dff336d17",
+            "0",
+            "0",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "COL_6de91a4616ec39574745967df1843a20fc37e30c5fccb2ff1e41d13ee8858e66",
+            "AR_PAR_LOAN_EVENTS",
+            "CONTRACT_ID",
+            "1",
+            "MAP_aa9ec7747b45ab8ea61df1637db08f490543f694c5f566ce5868745dff336d17",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_a5a96d802ae0cb24cbad70dafd528d45133b81551645b00096bb4240475151e1",
+            "AR_CLO_ACCOUNTING_EVENTS",
+            "e_contract_id",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "COL_6de91a4616ec39574745967df1843a20fc37e30c5fccb2ff1e41d13ee8858e66",
+            "AR_PAR_LOAN_EVENTS",
+            "CONTRACT_ID",
+            "CMP_2445e86ede612ae5ceee364e09732e6da00f6a800c244ba8b1268cc18c04364d",
+            "CLO_AR_LOAN Mapping",
+            "AptitudeServiceTransformation",
+            "BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5",
+            "AR_CLO_EVENT_PROCESSING",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null,
+            null,
+            null,
+            null,
+            "1",
+            "AR_PAR_LOAN_EVENTS.CONTRACT_ID <- AR_CLO_ACCOUNTING_EVENTS.e_contract_id",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "BLS_5962b825a80bdf8a5eb48bd7b508be92dc292e9df98abb29e555401ac71b5646",
+            "MAP_aa9ec7747b45ab8ea61df1637db08f490543f694c5f566ce5868745dff336d17",
+            "1",
+            "0",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "COL_6de91a4616ec39574745967df1843a20fc37e30c5fccb2ff1e41d13ee8858e66",
+            "AR_PAR_LOAN_EVENTS",
+            "CONTRACT_ID",
+            "1",
+            "MAP_fec0e60e732d850e6523179b7e9f6a0ec12ea25013da38f997241c393eae708a",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_eacac3ff82e7cf7b17db65583092faa5e3e904e7a347deebb33a54eb37dc6086",
+            "AR_CLO_ACCOUNTING_EVENTS",
+            "AEF_OFFER_ID",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_a5a96d802ae0cb24cbad70dafd528d45133b81551645b00096bb4240475151e1",
+            "AR_CLO_ACCOUNTING_EVENTS",
+            "e_contract_id",
+            "CMP_1ad4dc05af9edc781fceaa1d96135fea208b9c9021cd03252fb34492297c2422",
+            "CLO_AR_Enrichment",
+            "AptitudeServiceTransformation",
+            "BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5",
+            "AR_CLO_EVENT_PROCESSING",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null,
+            null,
+            null,
+            null,
+            "2",
+            "AR_PAR_LOAN_EVENTS.CONTRACT_ID <- AR_CLO_ACCOUNTING_EVENTS.e_contract_id <- AR_CLO_ACCOUNTING_EVENTS.AEF_OFFER_ID",
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "business_lineage_step_contributor": {
+        "columns": [
+          "step_id",
+          "relation_id"
+        ],
+        "rows": [
+          [
+            "BLS_4d2583c753c58c41301150908c412d9dc25af89e32e06beec3e19207e358c486",
+            "MAP_8f4607d37a4aae53e0e704d395aa2302a12c7204eb3e3a952640759b8e81f290"
+          ],
+          [
+            "BLS_5962b825a80bdf8a5eb48bd7b508be92dc292e9df98abb29e555401ac71b5646",
+            "MAP_fec0e60e732d850e6523179b7e9f6a0ec12ea25013da38f997241c393eae708a"
+          ],
+          [
+            "BLS_ce2ab446c9497262e6ee2a22b1a94841a2f3c406c28b3b0cb8ca2180313ba13a",
+            "MAP_aa9ec7747b45ab8ea61df1637db08f490543f694c5f566ce5868745dff336d17"
+          ]
+        ]
+      },
+      "column_relation": {
+        "columns": [
+          "relation_id",
+          "relation_type",
+          "component_id",
+          "path_step_id",
+          "connection_id",
+          "source_object_id",
+          "source_column_id",
+          "target_object_id",
+          "target_column_id",
+          "expression_id",
+          "traversal_path",
+          "driving_expression",
+          "result_expression"
+        ],
+        "rows": [
+          [
+            "MAP_8f4607d37a4aae53e0e704d395aa2302a12c7204eb3e3a952640759b8e81f290",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "CMP_2445e86ede612ae5ceee364e09732e6da00f6a800c244ba8b1268cc18c04364d",
+            null,
+            null,
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_7b06109dc0d5accd9ea2f6ebe7d6f277ff4e71063f062c063d0201e1566ae621",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "COL_0b28d5ddee95fbbe8e2c097f750e6e778f7b93320fbd23ba33de80b19280f6ec",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "MAP_aa9ec7747b45ab8ea61df1637db08f490543f694c5f566ce5868745dff336d17",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "CMP_2445e86ede612ae5ceee364e09732e6da00f6a800c244ba8b1268cc18c04364d",
+            null,
+            null,
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_a5a96d802ae0cb24cbad70dafd528d45133b81551645b00096bb4240475151e1",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "COL_6de91a4616ec39574745967df1843a20fc37e30c5fccb2ff1e41d13ee8858e66",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "MAP_fec0e60e732d850e6523179b7e9f6a0ec12ea25013da38f997241c393eae708a",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "CMP_1ad4dc05af9edc781fceaa1d96135fea208b9c9021cd03252fb34492297c2422",
+            null,
+            null,
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_eacac3ff82e7cf7b17db65583092faa5e3e904e7a347deebb33a54eb37dc6086",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "COL_a5a96d802ae0cb24cbad70dafd528d45133b81551645b00096bb4240475151e1",
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "component": {
+        "columns": [
+          "component_id",
+          "business_process_id",
+          "local_block_id",
+          "component_type",
+          "component_name",
+          "is_active",
+          "is_visible",
+          "referenced_element_type",
+          "referenced_element_name",
+          "referenced_project_name"
+        ],
+        "rows": [
+          [
+            "CMP_1ad4dc05af9edc781fceaa1d96135fea208b9c9021cd03252fb34492297c2422",
+            "BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5",
+            "56",
+            "AptitudeServiceTransformation",
+            "CLO_AR_Enrichment",
+            "1",
+            "1",
+            "TransformationNode",
+            "CLO_AR_Enrichment",
+            "SP_CLO"
+          ],
+          [
+            "CMP_2445e86ede612ae5ceee364e09732e6da00f6a800c244ba8b1268cc18c04364d",
+            "BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5",
+            "28",
+            "AptitudeServiceTransformation",
+            "CLO_AR_LOAN Mapping",
+            "1",
+            "1",
+            "TransformationNode",
+            "CLO_AR_LOAN Mapping",
+            "SP_CLO"
+          ],
+          [
+            "CMP_3e562cba7e09fa33e6067da0e5b89ac33f361ec9363067bbca4b5ccd3186d48e",
+            "BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5",
+            "45",
+            "AptitudeServiceTarget",
+            "AR_PAR_LOAN_EVENTS",
+            "1",
+            "1",
+            "Target",
+            "AR_PAR_LOAN_EVENTS",
+            "GP_SHARED"
+          ]
+        ]
+      },
+      "business_process": {
+        "columns": [
+          "business_process_id",
+          "project_name",
+          "business_process_name",
+          "revision_number",
+          "evidence_id"
+        ],
+        "rows": [
+          [
+            "BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5",
+            "SP_CLO",
+            "AR_CLO_EVENT_PROCESSING",
+            "6",
+            "EVD_390b845c2147b3370352411114e3b5c0697a91455f138aa38cbcbed1da94300a"
+          ]
+        ]
+      },
+      "canonical_column": {
+        "columns": [
+          "column_id",
+          "object_id",
+          "column_name",
+          "declared_type",
+          "is_declared",
+          "is_inferred"
+        ],
+        "rows": [
+          [
+            "COL_0b28d5ddee95fbbe8e2c097f750e6e778f7b93320fbd23ba33de80b19280f6ec",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "TECH_REF",
+            null,
+            "1",
+            "0"
+          ],
+          [
+            "COL_6de91a4616ec39574745967df1843a20fc37e30c5fccb2ff1e41d13ee8858e66",
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "CONTRACT_ID",
+            null,
+            "1",
+            "0"
+          ],
+          [
+            "COL_7b06109dc0d5accd9ea2f6ebe7d6f277ff4e71063f062c063d0201e1566ae621",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "e_technical_reference",
+            null,
+            "0",
+            "1"
+          ],
+          [
+            "COL_a5a96d802ae0cb24cbad70dafd528d45133b81551645b00096bb4240475151e1",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "e_contract_id",
+            null,
+            "0",
+            "1"
+          ],
+          [
+            "COL_eacac3ff82e7cf7b17db65583092faa5e3e904e7a347deebb33a54eb37dc6086",
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "AEF_OFFER_ID",
+            null,
+            "1",
+            "0"
+          ]
+        ]
+      },
+      "canonical_object": {
+        "columns": [
+          "object_id",
+          "object_name",
+          "object_type",
+          "source_project"
+        ],
+        "rows": [
+          [
+            "OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450",
+            "AR_PAR_LOAN_EVENTS",
+            "DataObject",
+            "SP_CLO"
+          ],
+          [
+            "OBJ_617f2a7ebd5de10b3eaf19867d7f01ac24588df45119f0b97789ad73bf67e842",
+            "AR_CLO_ACCOUNTING_EVENTS",
+            "DataObject",
+            "SP_CLO"
+          ]
+        ]
+      },
+      "canonical_confidence": {
+        "columns": [
+          "relation_id",
+          "relation_type",
+          "confidence_class",
+          "confidence_reason_code",
+          "confidence_reason"
+        ],
+        "rows": [
+          [
+            "MAP_8f4607d37a4aae53e0e704d395aa2302a12c7204eb3e3a952640759b8e81f290",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null
+          ],
+          [
+            "MAP_aa9ec7747b45ab8ea61df1637db08f490543f694c5f566ce5868745dff336d17",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null
+          ],
+          [
+            "MAP_fec0e60e732d850e6523179b7e9f6a0ec12ea25013da38f997241c393eae708a",
+            "EXPLICIT_PATHFROM_PATHTO",
+            "Explicit",
+            "EXPLICIT_PATHFROM_PATHTO",
+            null
+          ]
+        ]
+      }
+    }
+  }
+}

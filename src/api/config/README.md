@@ -43,7 +43,45 @@ the ⓘ icon:
   file into the container and point `LINEAGE_CATALOG` at it, e.g.
   `docker run -v ./catalog.csv:/config/catalog.csv -e LINEAGE_CATALOG=/config/catalog.csv ...`
 
-## CSV tips
+## Optional UI Stitching
+
+Add `upstream_project` and `bridge_tables` columns to explicitly connect a
+downstream project to one upstream project. For example:
+
+```csv
+project,value_chain,source_system,target_system,tables,upstream_project,bridge_tables
+GP_CLO,Lending,CLO,BEST,PAR_ACCOUNTING_ENTRIES,SP_CLO,AR_PAR_LOAN_EVENTS
+SP_CLO,Lending,CLO,GFRS,PAR_GFRS_CLO_TRADES,,
+```
+
+Bridge tables are `|`-separated and do not need to be on the business whitelist.
+Only terminal column sources at those tables are extended. Matching uses the
+configured project database and exact table/column names, never generated IDs
+or project suffixes. All matching business-process branches within a single
+target definition are retained; multiple target definitions are reported as
+ambiguous rather than selected automatically.
+
+Stitching covers Summary, graph, both walkthrough views, and Excel across one boundary.
+The upstream project's own stitching configuration is not followed recursively.
+Project cycles, missing databases, and unresolved/ambiguous bridges produce UI
+warnings. Mapping Details stays bound to each edge/source's owning database.
+Composed results are rebuilt per request, so replacing an upstream database or
+editing this configuration is not hidden by the downstream summary cache.
+
+Excel uses the same composition as the Summary page and exports the complete
+route set, not just the UI preview. Summary paths omit project-switch annotations
+and retain the lookup-driver visibility selected on the page. Steps always retains every
+mapping hop, with a Project column identifying the owning database.
+
+Source project appears on stitched Summary and Mappings sheets. FPL Delivery
+set, Source File Name, and Source Business Description are resolved from each
+ultimate source's owning project database, with the existing optional FPL
+database fallback for feed records. Missing metadata stays blank; it is not
+inherited from a same-named downstream object or a different column. Stitching
+warnings are included on the How to read sheet. Unconfigured projects retain
+their existing workbook headers and project-local behavior.
+
+## CSV Formatting
 
 - Header row is required: `project,value_chain,source_system,target_system,tables`
 - Use `|` (not commas) between tables — no quoting needed. If a value contains a

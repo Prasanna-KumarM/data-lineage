@@ -82,10 +82,13 @@ def _style_sheet(
             sheet.row_dimensions[row[0].row].height = min(409, 15 * (max(line_counts) + 1))
 
 
-def _lookup_path(target: str, route: list[dict[str, Any]]) -> CellRichText:
+def _lookup_path(
+    target: str, route: list[dict[str, Any]], show_lookup_drivers: bool = True,
+) -> CellRichText:
     lookup_index = next((index for index, step in enumerate(route) if step["relation_type"] == "ENRICHMENT_LOOKUP"), -1)
     parts = [TextBlock(InlineFont(b=True, color="1D4ED8"), target)]
-    for index, step in enumerate(route):
+    visible_route = route[:lookup_index] if not show_lookup_drivers and lookup_index >= 0 else route
+    for index, step in enumerate(visible_route):
         parts.append(" ← ")
         if step["relation_type"] == "ENRICHMENT_LOOKUP":
             parts.extend([TextBlock(InlineFont(b=True, color="7B4B12"), "(Lookup)"), " ← "])
@@ -110,32 +113,36 @@ def _fpl_feed_columns(feeds: list[dict[str, Any]]) -> tuple[str, str]:
 def _summary_sheet(
     wb: Workbook, object_name: str, columns: list[dict[str, Any]],
     show_lookup_drivers: bool, fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
-    descriptions: dict[str, str],
+    descriptions: dict[str, str], stitched: bool = False,
 ) -> None:
     """One row per complete lineage path, or a note for a column without lineage."""
     sheet = wb.active
     sheet.title = "Summary"
-    sheet.append([
+    headers = [
         "Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path",
         "FPL Delivery set", "Source File Name",
         "Source Business Description",
-    ])
+    ]
+    sheet.append([*headers, "Source project"] if stitched else headers)
     for column in columns:
         sources = column["paths"] or [None]
         for source in sources:
             if source is None:
-                sheet.append([
+                row = [
                     object_name, column["column_name"], "No lineage", "", "", "", "", "", "",
                     "",
-                ])
+                ]
             else:
                 path = " ← ".join(
                     [f"{object_name}.{column['column_name']}", *(step["endpoint"] for step in source["route"])]
                 )
-                if show_lookup_drivers:
-                    path = _lookup_path(f"{object_name}.{column['column_name']}", source["route"])
-                delivery_sets, source_files = _fpl_feed_columns(fpl_feeds_by_table.get(source["object_name"], []))
-                sheet.append([
+                if show_lookup_drivers or stitched:
+                    path = _lookup_path(
+                        f"{object_name}.{column['column_name']}", source["route"],
+                        show_lookup_drivers=show_lookup_drivers if stitched else True,
+                    )
+                delivery_sets, source_files = _fpl_feed_columns(source.get("fpl_feeds", fpl_feeds_by_table.get(source["object_name"], [])))
+                row = [
                     object_name,
                     column["column_name"],
                     source["object_name"],
@@ -145,52 +152,61 @@ def _summary_sheet(
                     path,
                     delivery_sets,
                     source_files,
-                    descriptions.get(source.get("column_id"), ""),
-                ])
+                    source.get("business_description", descriptions.get(source.get("column_id"), "")),
+                ]
+            sheet.append([*row, source.get("project", "") if source else ""] if stitched else row)
             r = sheet.max_row
             sheet.cell(row=r, column=1).fill = _TARGET_FILL
             sheet.cell(row=r, column=2).fill = _TARGET_FILL
             sheet.cell(row=r, column=3).fill = _SOURCE_FILL
             sheet.cell(row=r, column=4).fill = _SOURCE_FILL
-    _style_sheet(sheet, [26, 24, 30, 26, 40, 40, 90, 30, 80, 60], description_columns=(10,))
+    widths = [26, 24, 30, 26, 40, 40, 90, 30, 80, 60]
+    _style_sheet(sheet, [*widths, 18] if stitched else widths, description_columns=(8, 9, 10))
 
 
 def _mappings_sheet(
     wb: Workbook, object_name: str, columns: list[dict[str, Any]],
     fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
-    descriptions: dict[str, str],
+    descriptions: dict[str, str], stitched: bool = False,
 ) -> None:
     """One row per distinct target column / ultimate source combination."""
     sheet = wb.create_sheet("Mappings")
-    sheet.append([
+    headers = [
         "Target object", "Target column", "Source object", "Source column", "FPL Delivery set", "Source File Name",
         "Source Business Description",
-    ])
-    seen: set[tuple[str, str, str, str]] = set()
+    ]
+    sheet.append([*headers, "Source project", "Expression", "Result"] if stitched else headers)
+    seen: set[tuple[str, ...]] = set()
     for column in columns:
         for source in column["sources"]:
             row = (object_name, column["column_name"], source["object_name"], source["column_name"])
-            if row not in seen:
-                seen.add(row)
-                delivery_sets, source_files = _fpl_feed_columns(fpl_feeds_by_table.get(source["object_name"], []))
-                sheet.append((
+            key = (*row, source.get("project") or "", source.get("condition") or "", source.get("result_expression") or "") if stitched else row
+            if key not in seen:
+                seen.add(key)
+                delivery_sets, source_files = _fpl_feed_columns(source.get("fpl_feeds", fpl_feeds_by_table.get(source["object_name"], [])))
+                values = (
                     *row, delivery_sets, source_files,
-                    descriptions.get(source.get("column_id"), ""),
-                ))
-    _style_sheet(sheet, [30, 26, 30, 26, 30, 80, 60], description_columns=(7,))
+                    source.get("business_description", descriptions.get(source.get("column_id"), "")),
+                )
+                sheet.append((
+                    *values, source.get("project", ""), source.get("condition") or "", source.get("result_expression") or "",
+                ) if stitched else values)
+    widths = [30, 26, 30, 26, 30, 80, 60]
+    _style_sheet(sheet, [*widths, 18, 40, 40] if stitched else widths, description_columns=(5, 6, 7))
 
 
-def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) -> None:
+def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]], stitched: bool = False) -> None:
     """One row per hop: target column -> hop 1 -> hop 2 -> ... -> ultimate source."""
     sheet = wb.create_sheet("Steps")
-    sheet.append(["Target table", "Target column", "Ultimate source", "Hop", "From", "To", "Mapping kind", "Component", "Business process", "EXPR (driving)", "OUTPUT (result)", "Traversal path"])
+    headers = ["Target table", "Target column", "Ultimate source", "Hop", "From", "To", "Mapping kind", "Component", "Business process", "EXPR (driving)", "OUTPUT (result)", "Traversal path"]
+    sheet.append([*headers, "Project"] if stitched else headers)
     for column in columns:
         for source in column["paths"]:
             route = source["route"]
             terminal = f"{source['object_name']}.{source['column_name']}"
             for index, step in enumerate(route):
                 is_leaf = index == len(route) - 1
-                sheet.append([
+                values = [
                     object_name,
                     column["column_name"],
                     terminal,
@@ -200,16 +216,18 @@ def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) 
                     _label(step["relation_type"]),
                     step["component_name"] or "",
                     step["business_process_name"] or "",
-                    (source["condition"] or "") if is_leaf else "",
-                    (source["result_expression"] or "") if is_leaf else "",
+                    (step.get("condition") or "") if stitched else (source["condition"] or "") if is_leaf else "",
+                    (step.get("result_expression") or "") if stitched else (source["result_expression"] or "") if is_leaf else "",
                     (step.get("traversal_path") or "") if step["relation_type"] == "ENRICHMENT_LOOKUP" else "",
-                ])
+                ]
+                sheet.append([*values, step.get("project", "")] if stitched else values)
                 r = sheet.max_row
                 if index == 0:
                     sheet.cell(row=r, column=6).fill = _TARGET_FILL
                 if is_leaf:
                     sheet.cell(row=r, column=5).fill = _SOURCE_FILL
-    _style_sheet(sheet, [26, 24, 36, 6, 36, 36, 22, 24, 30, 40, 40, 90])
+    widths = [26, 24, 36, 6, 36, 36, 22, 24, 30, 40, 40, 90]
+    _style_sheet(sheet, [*widths, 18] if stitched else widths)
 
 
 _RELATION_MEANING = {
@@ -237,7 +255,7 @@ _GLOSSARY = [
 ]
 
 
-def _legend_sheet(wb: Workbook, conn: sqlite3.Connection, project: str) -> None:
+def _legend_sheet(wb: Workbook, conn: sqlite3.Connection, project: str, summary: dict[str, Any]) -> None:
     sheet = wb.create_sheet("How to read")
     rows = [
         ("Project", project),
@@ -259,6 +277,12 @@ def _legend_sheet(wb: Workbook, conn: sqlite3.Connection, project: str) -> None:
     ]
     for pair in rows:
         sheet.append(list(pair))
+    if summary.get("stitching_enabled"):
+        sheet.append(["Lineage projects", " → ".join(summary.get("stitched_projects", [project]))])
+        sheet.append(["Staging", "The same persisted column across configured project databases. Crossing a staging boundary adds no mapping hop."])
+        sheet.append(["Project columns", "Source project identifies the ultimate source database; Project on Steps identifies the mapping's owning database."])
+        for warning in dict.fromkeys(summary.get("warnings", [])):
+            sheet.append(["Stitching warning", warning])
     sheet.column_dimensions["A"].width = 34
     sheet.column_dimensions["B"].width = 110
     for row in sheet.iter_rows():
@@ -278,10 +302,11 @@ def build_table_workbook(
             if source.get("column_id"):
                 column_ids.add(source["column_id"])
     descriptions = column_descriptions(conn, column_ids)
-    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers, feeds_by_table, descriptions)
-    _mappings_sheet(wb, object_name, summary["columns"], feeds_by_table, descriptions)
-    _steps_sheet(wb, object_name, summary["columns"])
-    _legend_sheet(wb, conn, project)
+    stitched = bool(summary.get("stitching_enabled"))
+    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers, feeds_by_table, descriptions, stitched)
+    _mappings_sheet(wb, object_name, summary["columns"], feeds_by_table, descriptions, stitched)
+    _steps_sheet(wb, object_name, summary["columns"], stitched)
+    _legend_sheet(wb, conn, project, summary)
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()

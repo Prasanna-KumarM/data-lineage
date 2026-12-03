@@ -1,6 +1,7 @@
 """Read-only lineage API: the boundary between the browser and the SQLite lineage DB."""
 import os
 import sqlite3
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Iterator, Optional
 
@@ -10,6 +11,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from lineage_api import schemas
+from lineage_api.business_descriptions import column_descriptions
 from lineage_api.catalog import list_projects, list_target_columns, list_target_objects, search_target_objects
 from lineage_api.continuations import find_continuations
 from lineage_api.export import build_table_workbook
@@ -29,7 +31,8 @@ from lineage_api.analysis_stats import AnalysisStatsCache
 from lineage_api.business_catalog import BusinessCatalog
 from lineage_api.projects import ENV_OUTPUTS_DIR, ProjectRegistry
 from lineage_api.sources import TargetSourceCache, sources_for_step
-from lineage_api.summary import TableSummaryCache, summarize_table
+from lineage_api.summary import PATH_PREVIEW_LIMIT, TableSummaryCache, summarize_table
+from lineage_api.stitching import stitch_graph, summarize_stitched_column
 from lineage_api.target_catalog import (
     TargetCatalogCache,
     _has_target_components,
@@ -140,6 +143,34 @@ def _fpl_feeds(
         return feeds
     finally:
         mapping_conn.close()
+
+
+def _export_source_metadata(request: Request, conn: sqlite3.Connection, project: str, summary: dict) -> None:
+    by_project = {}
+    for column in summary["columns"]:
+        for source in [*column["sources"], *column["paths"]]:
+            by_project.setdefault(source.get("project") or project, []).append(source)
+    registry = _registry(request)
+    with ExitStack() as stack:
+        for owner, sources in by_project.items():
+            owner_conn = conn if owner == project else None
+            if owner_conn is None:
+                entry = registry.find(owner) if registry else None
+                if entry and entry["ready"]:
+                    try:
+                        owner_conn = open_readonly(entry["path"])
+                        stack.callback(owner_conn.close)
+                    except DatabaseUnavailable:
+                        owner_conn = None
+            feeds, descriptions = {}, {}
+            if owner_conn is not None:
+                feeds = _fpl_feeds(request, owner_conn, owner, {source["object_name"] for source in sources})
+                descriptions = column_descriptions(owner_conn, {source["column_id"] for source in sources if source.get("column_id")})
+            else:
+                summary.setdefault("warnings", []).append(f"Source metadata for {owner} is unavailable.")
+            for source in sources:
+                source["fpl_feeds"] = feeds.get(source["object_name"], [])
+                source["business_description"] = descriptions.get(source.get("column_id"), "")
 
 
 def _api_columns(conn: sqlite3.Connection, project: str, object_id: str) -> list[dict]:
@@ -306,11 +337,30 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
         summary = app.state.summary_cache.get(conn, project, object_id)
         return summary, obj["object_name"]
 
-    @app.get("/targets/{object_id}/summary", response_model=schemas.TableSummaryOut)
+    def _summary_with_stitching(request, conn, project, object_id, cache, *, export=False):
+        summary, object_name = _summary_for(conn, project, object_id, cache, export=export)
+        configuration = app.state.business_catalog.entries().get(project, {})
+        if configuration.get("upstream_project") or configuration.get("bridge_tables"):
+            warnings = []
+            projects = [project]
+            columns = []
+            for column in summary["columns"]:
+                if column["has_lineage"]:
+                    graph = _ui_graph(request, conn, project, object_id, column["column_id"])
+                    columns.append(summarize_stitched_column(column, graph, path_limit=None if export else PATH_PREVIEW_LIMIT))
+                    warnings.extend(graph.get("warnings", []))
+                    projects.extend(graph.get("stitched_projects", []))
+                else:
+                    columns.append(column)
+            summary = {**summary, "columns": columns, "stitching_enabled": True,
+                       "stitched_projects": list(dict.fromkeys(projects)), "warnings": list(dict.fromkeys(warnings))}
+        return summary, object_name
+
+    @app.get("/targets/{object_id}/summary", response_model=schemas.TableSummaryOut, response_model_exclude_unset=True)
     def table_summary(request: Request, object_id: str, project: str = Query(...), conn: sqlite3.Connection = Depends(get_conn)):
         cache = request.app.state.catalog_cache
         _require_object(conn, project, object_id, cache)
-        summary, _ = _summary_for(conn, project, object_id, cache)
+        summary, _ = _summary_with_stitching(request, conn, project, object_id, cache)
         target = find_target(conn, project, object_id, cache) if _has_target_components(conn) else None
         if target is not None:
             public_target = {key: value for key, value in target.items() if not key.startswith("_")}
@@ -325,7 +375,8 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
     ):
         cache = request.app.state.catalog_cache
         _require_object(conn, project, object_id, cache)
-        summary, object_name = _summary_for(conn, project, object_id, cache, export=True)
+        summary, object_name = _summary_with_stitching(request, conn, project, object_id, cache, export=True)
+        _export_source_metadata(request, conn, project, summary)
         source_tables = {source["object_name"] for column in summary["columns"] for source in column["sources"]}
         feeds = _fpl_feeds(request, conn, project, source_tables)
         content = build_table_workbook(
@@ -431,7 +482,28 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
             "terminal_sources": sources_for_step(resolved, step_id),
         }
 
-    @app.get("/lineage/graph", response_model=schemas.ColumnGraphOut)
+    def _ui_graph(request: Request, conn: sqlite3.Connection, project: str, object_id: str, column_id: str):
+        cache = request.app.state.catalog_cache
+        if _has_target_components(conn) and target_column_pairs(conn, project, object_id, column_id, cache):
+            graph = build_target_graph(conn, project, object_id, column_id)
+        else:
+            graph = build_column_graph(conn, project, object_id, column_id)
+        catalog = app.state.business_catalog.entries()
+        configuration = catalog.get(project, {})
+        if not (configuration.get("upstream_project") or configuration.get("bridge_tables")):
+            return graph
+        visited = set()
+        current = project
+        while current:
+            if current in visited:
+                graph.update(stitching_enabled=True, stitched_projects=[project],
+                             warnings=["Stitching configuration contains a project cycle; showing project-local lineage."])
+                return graph
+            visited.add(current)
+            current = catalog.get(current, {}).get("upstream_project")
+        return stitch_graph(graph, _registry(request), configuration, cache)
+
+    @app.get("/lineage/graph", response_model=schemas.ColumnGraphOut, response_model_exclude_unset=True)
     def column_graph(
         request: Request,
         project: str = Query(...),
@@ -441,9 +513,7 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
     ):
         cache = request.app.state.catalog_cache
         _require_column(conn, project, object_id, column_id, cache)
-        if _has_target_components(conn) and target_column_pairs(conn, project, object_id, column_id, cache):
-            return build_target_graph(conn, project, object_id, column_id)
-        return build_column_graph(conn, project, object_id, column_id)
+        return _ui_graph(request, conn, project, object_id, column_id)
 
     @app.get("/lineage/continuations", response_model=list[schemas.ContinuationOut])
     def continuations(

@@ -61,6 +61,9 @@ function Framed({
   const apps = useAsync((signal) => client.projects(signal), 'projects')
   const appOf = (p: string) =>
     (apps.status === 'success' ? apps.data.find((x) => x.project_name === p)?.application : undefined) ?? p
+  const stitchingEnabled = apps.status === 'success' && apps.data.some(
+    (entry) => entry.project_name === frame.target.project && (entry.upstream_project || entry.bridge_tables?.length),
+  )
 
   const track = useCallback(
     async (cont: Continuation, fromLabel: string) => {
@@ -124,8 +127,8 @@ function Framed({
           </>}
         </p>
       )}
-      {view === 'graph' ? (
-        <GraphWalkthrough key={frame.key} client={client} target={frame.target} onTrack={track} onLeave={callbacks.onLeave} returnTo={callbacks.returnTo} appName={callbacks.appName} />
+      {view === 'graph' || stitchingEnabled ? (
+        <GraphWalkthrough key={frame.key} client={client} target={frame.target} onTrack={track} onLeave={callbacks.onLeave} returnTo={callbacks.returnTo} appName={callbacks.appName} presentation={view} object={frame.object} column={frame.column} allObjects={allObjects} />
       ) : (
         <Session key={frame.key} client={client} target={frame.target} object={frame.object} column={frame.column} allObjects={allObjects} sessionKey={frame.key} {...callbacks} />
       )}

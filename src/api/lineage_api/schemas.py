@@ -23,6 +23,8 @@ class ProjectOut(BaseModel):
     catalog_order: Optional[int] = None
     # Warnings when the catalog and the databases disagree.
     catalog_notes: Optional[list[str]] = None
+    upstream_project: Optional[str] = None
+    bridge_tables: Optional[list[str]] = None
 
 
 class AnalysisStatsOut(BaseModel):
@@ -222,11 +224,17 @@ class RouteStepOut(BaseModel):
     relation_type: str
     component_name: Optional[str] = None
     business_process_name: Optional[str] = None
+    project: Optional[str] = None
+    bridge_project: Optional[str] = None
+    bridge_status: Optional[str] = None
 
 
 class SummarySourceOut(BaseModel):
     terminal_id: str
     leaf_step_id: Optional[str] = None
+    project: Optional[str] = None
+    bridge_project: Optional[str] = None
+    bridge_status: Optional[str] = None
     object_name: str
     column_name: str
     object_type: Optional[str] = None
@@ -278,6 +286,9 @@ class TableSummaryOut(BaseModel):
     object: TargetObjectOut
     totals: SummaryTotalsOut
     columns: list[SummaryColumnOut]
+    stitching_enabled: bool = False
+    stitched_projects: list[str] = []
+    warnings: list[str] = []
 
 
 class GraphNodeOut(BaseModel):
@@ -291,6 +302,9 @@ class GraphNodeOut(BaseModel):
     result_expression: Optional[str] = None
     hops_min: int
     hops_max: int
+    project: Optional[str] = None
+    bridge_project: Optional[str] = None
+    bridge_status: Optional[str] = None
 
 
 class GraphEdgeOut(BaseModel):
@@ -304,6 +318,8 @@ class GraphEdgeOut(BaseModel):
     condition: Optional[str] = None
     result_expression: Optional[str] = None
     hop: int
+    project: Optional[str] = None
+    business_process_name: Optional[str] = None
 
 
 class GraphTotalsOut(BaseModel):
@@ -321,3 +337,6 @@ class ColumnGraphOut(BaseModel):
     nodes: list[GraphNodeOut]
     edges: list[GraphEdgeOut]
     totals: GraphTotalsOut
+    stitching_enabled: bool = False
+    stitched_projects: list[str] = []
+    warnings: list[str] = []

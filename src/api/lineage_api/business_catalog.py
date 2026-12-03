@@ -53,4 +53,9 @@ class BusinessCatalog:
                     # Position in the CSV; the UI preselects the filters of the first row.
                     "catalog_order": len(out),
                 }
+                upstream = (row.get("upstream_project") or "").strip()
+                bridges = [name.strip() for name in (row.get("bridge_tables") or "").split("|") if name.strip()]
+                if upstream or bridges:
+                    out[project]["upstream_project"] = upstream
+                    out[project]["bridge_tables"] = list(dict.fromkeys(bridges))
         return out
