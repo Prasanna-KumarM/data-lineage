@@ -82,3 +82,18 @@ def test_catalog_reloads_when_the_file_changes(outputs, tmp_path):
     assert client.get("/projects").json()[0]["value_chain"] == "Lending"
     write_catalog(tmp_path, ["SP_CLO,Markets,CLO,GFRS,PAR_GFRS_CLO_TRADES"])
     assert client.get("/projects").json()[0]["value_chain"] == "Markets"
+
+
+def test_optional_stitching_configuration_preserves_bridge_names(tmp_path):
+    from lineage_api.business_catalog import BusinessCatalog
+
+    path = tmp_path / "catalog.csv"
+    path.write_text(
+        "project,value_chain,source_system,target_system,tables,upstream_project,bridge_tables\n"
+        "GP_CLO,Lending,CLO,BEST,PAR_ACCOUNTING_ENTRIES,SP_CLO,AR_PAR_LOAN_EVENTS|OTHER|AR_PAR_LOAN_EVENTS\n"
+        "SP_CLO,Lending,CLO,GFRS,PAR_GFRS_CLO_TRADES,,\n"
+    )
+    entries = BusinessCatalog(path).entries()
+    assert entries["GP_CLO"]["upstream_project"] == "SP_CLO"
+    assert entries["GP_CLO"]["bridge_tables"] == ["AR_PAR_LOAN_EVENTS", "OTHER"]
+    assert "upstream_project" not in entries["SP_CLO"]

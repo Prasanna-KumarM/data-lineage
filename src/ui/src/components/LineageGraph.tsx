@@ -29,13 +29,14 @@ function LineageNodeView({ data }: NodeProps<LineageNode>) {
     <div className={`graph-node graph-node-${node.role}`} data-testid={`graph-node-${node.role}`}>
       <Handle type="target" position={Position.Right} isConnectable={false} />
       <div className="graph-node-head">
-        <span className="graph-node-role">{ROLE_LABEL[node.role]}</span>
+        <span className="graph-node-role">{node.bridge_project ? node.bridge_status === 'unresolved' ? 'Unresolved staging' : 'Staging' : ROLE_LABEL[node.role]}</span>
         {node.role === 'source' && node.kind && <KindBadge kind={node.kind} />}
         {node.role !== 'target' && <span className="graph-node-hops">{hopsText(node.hops_min, node.hops_max)}</span>}
       </div>
       <div className="graph-node-name" title={`${node.object_name}.${node.column_name}`}>
         {node.object_name}.{node.column_name}
       </div>
+      {node.project && <div className="graph-node-context">{node.project}{node.bridge_project && ` → ${node.bridge_project}`}</div>}
       {node.condition && <div className="graph-node-note">EXPR {node.condition}</div>}
       {node.result_expression && <div className="graph-node-note">OUTPUT {node.result_expression}</div>}
       <Handle type="source" position={Position.Left} isConnectable={false} />
@@ -68,7 +69,7 @@ export function toFlow(graph: ColumnGraph, selectedEdge: string | null): { nodes
       id: e.edge_id,
       source: e.to_node,
       target: e.from_node,
-      label: `hop ${e.hop} · ${relationStyle(e.relation_type).label}`,
+      label: `hop ${e.hop} · ${relationStyle(e.relation_type).label}${e.project ? ` · ${e.project}` : ''}`,
       labelStyle: { fontSize: 11, fill: '#1f2933' },
       labelBgPadding: [6, 3],
       labelBgBorderRadius: 4,
@@ -118,6 +119,7 @@ export function LineageGraph({ graph }: { graph: ColumnGraph }) {
 
   return (
     <div className="graph-wrap">
+      {(graph.warnings?.length ?? 0) > 0 && <p className="stitching-warnings" role="note">{graph.warnings!.join(' ')}</p>}
       <div className="graph-canvas" data-testid="graph-canvas">
         <ReactFlow
           nodes={flow.nodes}

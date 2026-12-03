@@ -14,11 +14,11 @@ from lineage_api.target_catalog import target_column_pairs
 TARGET_ID = "target"
 
 _STEPS_SQL = """
-    SELECT s.step_id, s.business_process_id, s.lineage_level, s.is_terminal, s.relation_id, s.relation_type,
+    SELECT s.step_id, s.business_process_id, s.business_process_name, s.lineage_level, s.is_terminal, s.relation_id, s.relation_type,
            s.source_object_id, s.source_column_id, s.source_object_name, s.source_column_name,
            s.target_object_id, s.target_column_id,
            s.root_target_object_name, s.root_target_column_name,
-           s.driving_expression, s.result_expression, s.component_name, s.confidence_class,
+           s.driving_expression, s.result_expression, s.component_name, s.confidence_class, s.traversal_path,
            o.object_type
     FROM business_lineage_step s
     JOIN business_process bp ON bp.business_process_id = s.business_process_id
@@ -58,6 +58,7 @@ def build_column_graph(
             "column_name": first["root_target_column_name"],
             "object_type": None,
             "kind": None,
+            "column_id": column_id,
             "condition": None,
             "result_expression": None,
             "hops_min": 0,
@@ -87,6 +88,7 @@ def build_column_graph(
                 "column_name": s["source_column_name"],
                 "object_type": s["object_type"],
                 "kind": None,
+                "column_id": s["source_column_id"],
                 "condition": s["driving_expression"] if is_leaf else None,
                 "result_expression": s["result_expression"] if is_leaf else None,
                 "hops_min": hop,
@@ -109,6 +111,9 @@ def build_column_graph(
                 "step_ids": [step_id],
                 "relation_type": s["relation_type"],
                 "component_name": s["component_name"],
+                "business_process_name": s["business_process_name"],
+                "confidence_class": s["confidence_class"],
+                "traversal_path": s["traversal_path"],
                 "condition": s["driving_expression"],
                 "result_expression": s["result_expression"],
                 "hop": hop,

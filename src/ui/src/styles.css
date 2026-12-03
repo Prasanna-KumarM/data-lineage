@@ -1122,6 +1122,38 @@ button.dot:focus-visible {
   color: #9aa5b1;
 }
 
+.staging-marker {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border: 1px solid #6b9b8b;
+  border-radius: 4px;
+  background: #eaf5ee;
+  color: #245c47;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.stitching-status {
+  margin: 8px 0;
+  color: #245c47;
+  font-size: 0.85rem;
+}
+
+.stitching-warnings {
+  padding: 8px 12px;
+  border-left: 3px solid #a56b17;
+  background: #fff7e6;
+  color: #694610;
+  overflow-wrap: anywhere;
+}
+
+.graph-node-context {
+  color: #52606d;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
 .route-lookup-marker {
   display: inline-block;
   padding: 1px 5px;
@@ -1583,6 +1615,37 @@ button.dot:focus-visible {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.app-lineage .workspace .stitched-choices-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.stitched-choices-panel > .walk-bar,
+.stitched-choices-panel > .stitched-current,
+.stitched-choices-panel > .stitching-warnings {
+  flex-shrink: 0;
+}
+
+.stitched-choices-panel .walk-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stitched-choices-panel .graph-walk-path {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.stitched-choices-panel .graph-walk-path li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.stitched-choices-panel .graph-walk-path button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .app-lineage .block-choices {

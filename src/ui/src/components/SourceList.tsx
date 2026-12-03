@@ -2,11 +2,11 @@ import type { Continuation, TerminalSource } from '../api/types'
 import { RelationBadge } from './Badges'
 
 interface Props {
-  sources: TerminalSource[]
+  sources: (Omit<TerminalSource, 'object_id' | 'column_id'> & { project?: string | null; bridge_status?: string | null })[]
   /** Where a source continues as a target in another project, keyed by OBJECT.COLUMN. */
   continuations?: Map<string, Continuation[]>
   onTrack?: (cont: Continuation, fromLabel: string) => void
-  onDetails?: (stepId: string, trigger: HTMLElement) => void
+  onDetails?: (stepId: string, trigger: HTMLElement, project?: string | null) => void
 }
 
 export function SourceList({ sources, continuations, onTrack, onDetails }: Props) {
@@ -24,6 +24,8 @@ export function SourceList({ sources, continuations, onTrack, onDetails }: Props
               {source.leaf_relation_types.map((type) => (
                 <RelationBadge key={type} type={type} />
               ))}
+              {source.project && <span className="badge muted">{source.project}</span>}
+              {source.bridge_status === 'unresolved' && <span className="badge flag">Unresolved staging</span>}
             </span>
             {(source.condition || source.result_expression) && (
               <span className="card-expr">
@@ -47,7 +49,7 @@ export function SourceList({ sources, continuations, onTrack, onDetails }: Props
                 type="button"
                 className="card-details"
                 aria-label={`Details for ${endpoint}`}
-                onClick={(event) => onDetails(source.leaf_step_id!, event.currentTarget)}
+                onClick={(event) => onDetails(source.leaf_step_id!, event.currentTarget, source.project)}
               >
                 Details
               </button>

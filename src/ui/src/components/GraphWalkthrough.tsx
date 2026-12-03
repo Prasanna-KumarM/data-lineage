@@ -14,7 +14,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { bindProject, type ApiClient } from '../api/client'
-import type { ColumnGraph, Continuation, GraphEdge, GraphNode, TargetRef } from '../api/types'
+import type { ColumnGraph, Continuation, GraphEdge, GraphNode, TargetColumn, TargetObject, TargetRef } from '../api/types'
 import { useAsync } from '../hooks/useAsync'
 import { initialWalk, jumpTo, stepBack, stepNext, viewOf, type WalkState } from '../state/graphWalk'
 import { RelationBadge } from './Badges'
@@ -23,6 +23,8 @@ import { layoutGraph, NODE_WIDTH, nodeHeight } from './graphLayout'
 import { ErrorNotice, LoadingNotice } from './Notices'
 import { relationStyle } from './relationStyle'
 import { KindBadge, hopsText } from './SummaryTable'
+import { TargetPanel } from './TargetPanel'
+import { SourceList } from './SourceList'
 
 type Mode = 'walked' | 'current' | 'next' | 'next-chosen' | 'back' | 'back-chosen' | 'dim'
 type WalkData = {
@@ -37,9 +39,12 @@ type WalkNode = Node<WalkData, 'plain' | 'current'>
 
 const ROLE_LABEL = { target: 'Target', intermediate: 'Intermediate', source: 'Ultimate source' } as const
 const label = (n: GraphNode) => `${n.object_name}.${n.column_name}`
+const roleLabel = (node: GraphNode) => node.bridge_project
+  ? node.bridge_status === 'unresolved' ? 'Unresolved staging' : 'Staging'
+  : ROLE_LABEL[node.role]
 const sizeOf = (focus: string) => (n: GraphNode) =>
   n.node_id === focus
-    ? { width: 340, height: 190 + (n.condition ? 40 : 0) + (n.result_expression ? 40 : 0) }
+    ? { width: 340, height: 190 + (n.project ? 36 : 0) + (n.condition ? 40 : 0) + (n.result_expression ? 40 : 0) }
     : { width: NODE_WIDTH, height: nodeHeight(n) }
 
 function Handles({ children }: { children: React.ReactNode }) {
@@ -59,13 +64,14 @@ function PlainView({ data }: NodeProps<WalkNode>) {
     <div className={`graph-node graph-node-${node.role} walk-plain walk-plain-${data.mode}`} data-testid={`walk-node-${data.mode}`}>
       <Handles>
         <div className="graph-node-head">
-          <span className="graph-node-role">{ROLE_LABEL[node.role]}</span>
+          <span className="graph-node-role">{roleLabel(node)}</span>
           {node.role === 'source' && node.kind && <KindBadge kind={node.kind} />}
           {node.role !== 'target' && <span className="graph-node-hops">{hopsText(node.hops_min, node.hops_max)}</span>}
         </div>
         <div className="graph-node-name" title={label(node)}>
           {label(node)}
         </div>
+        {node.project && <div className="graph-node-context">{node.project}{node.bridge_project && ` → ${node.bridge_project}`}</div>}
         {node.condition && <div className="graph-node-note">EXPR {node.condition}</div>}
         {node.result_expression && <div className="graph-node-note">OUTPUT {node.result_expression}</div>}
       </Handles>
@@ -78,11 +84,12 @@ function Details({ node, via, onDetails, tracks, onTrack }: { node: GraphNode; v
   return (
     <div className="walk-details" data-testid="walk-node-current">
       <div className="graph-node-head">
-        <span className="graph-node-role">{ROLE_LABEL[node.role]}</span>
+        <span className="graph-node-role">{roleLabel(node)}</span>
         {node.role === 'source' && node.kind && <KindBadge kind={node.kind} />}
         {node.role !== 'target' && <span className="graph-node-hops">{hopsText(node.hops_min, node.hops_max)}</span>}
       </div>
       <div className="graph-node-name">{label(node)}</div>
+      {node.project && <div className="graph-node-context">{node.project}{node.bridge_project && ` → ${node.bridge_project}`}</div>}
       {node.object_type && <div className="walk-current-line">{node.object_type}</div>}
       {via && (
         <div className="walk-current-line">
@@ -139,23 +146,29 @@ interface WalkProps {
   onLeave?: () => void
   returnTo?: string
   appName?: string
+  presentation?: 'list' | 'graph'
+  object?: TargetObject
+  column?: TargetColumn
+  allObjects?: TargetObject[]
 }
 
-export function GraphWalkthrough({ client, target, onTrack, onLeave, returnTo, appName }: WalkProps) {
+export function GraphWalkthrough({ client, target, onTrack, onLeave, returnTo, appName, presentation = 'graph', object, column, allObjects }: WalkProps) {
   const graph = useAsync((signal) => client.columnGraph(target, signal), `walkgraph:${target.project}:${target.objectId}:${target.columnId}`)
   if (graph.status === 'loading' || graph.status === 'idle') return <LoadingNotice text="Loading lineage graph…" />
   if (graph.status === 'error') return <ErrorNotice error={graph.error} onRetry={graph.reload} />
   if (!graph.data.has_lineage) return <p className="status">No lineage found for this column.</p>
-  return <Walk graph={graph.data} client={client} target={target} onTrack={onTrack} onLeave={onLeave} returnTo={returnTo} appName={appName} />
+  return <Walk graph={graph.data} client={client} target={target} onTrack={onTrack} onLeave={onLeave} returnTo={returnTo} appName={appName} presentation={presentation} object={object} column={column} allObjects={allObjects} />
 }
 
-function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: WalkProps & { graph: ColumnGraph }) {
+function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName, presentation, object, column, allObjects }: WalkProps & { graph: ColumnGraph }) {
   const [walk, setWalk] = useState<WalkState>(initialWalk)
   const [detailStep, setDetailStep] = useState<string | null>(null)
   const [developer, setDeveloper] = useState(false)
-  const bound = useMemo(() => bindProject(client, target.project), [client, target.project])
+  const [detailOwner, setDetailOwner] = useState<string | null>(null)
   const view = viewOf(graph, walk)
   const { current, via, upstream, downstream, nextEdge, backNode } = view
+  const detailProject = detailOwner ?? via?.project ?? target.project
+  const bound = useMemo(() => bindProject(client, detailProject), [client, detailProject])
   const nodes = useMemo(() => new Map(graph.nodes.map((n) => [n.node_id, n])), [graph])
   const walkedEdges = useMemo(() => new Map(graph.edges.map((e) => [e.edge_id, e])), [graph])
   const walkedNodes = useMemo(
@@ -172,11 +185,45 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
     setWalk((w) => stepBack(graph, w, viewOf(graph, w)))
   }, [walk.path.length, graph, onLeave])
   const mustPickBack = downstream.length > 1 && via !== null
+  const showAnchors = presentation === 'list' && Boolean(object && column)
+  const openDetail = (stepId: string, project?: string | null) => {
+    setDetailOwner(project ?? target.project)
+    setDetailStep(stepId)
+  }
+  const visibleSources = useMemo(() => {
+    const root = nextEdge?.to_node ?? current.node_id
+    const reachable = new Set<string>()
+    const pending = [root]
+    const outgoing = new Map<string, GraphEdge[]>()
+    for (const edge of graph.edges) {
+      const edges = outgoing.get(edge.from_node) ?? []
+      edges.push(edge)
+      outgoing.set(edge.from_node, edges)
+    }
+    while (pending.length) {
+      const nodeId = pending.pop()!
+      if (reachable.has(nodeId)) continue
+      reachable.add(nodeId)
+      for (const edge of outgoing.get(nodeId) ?? []) pending.push(edge.to_node)
+    }
+    return graph.nodes.filter((node) => node.role === 'source' && reachable.has(node.node_id)).map((node) => {
+      const mappings = graph.edges.filter((edge) => edge.to_node === node.node_id)
+      return {
+        terminal_id: node.node_id, leaf_step_id: mappings[0]?.step_ids[0],
+        object_name: node.object_name, column_name: node.column_name, object_type: node.object_type,
+        condition: node.condition, result_expression: node.result_expression,
+        leaf_relation_types: [...new Set(mappings.map((edge) => edge.relation_type))],
+        project: mappings[0]?.project ?? node.project ?? target.project, bridge_status: node.bridge_status,
+      }
+    })
+  }, [graph, current.node_id, nextEdge?.to_node, target.project])
 
   // Where the current node continues in other projects.
   const trackLookup = useAsync(
-    (signal: AbortSignal) => client.continuations(target.project, current.object_name, current.column_name, signal),
-    `cont:${target.project}:${current.node_id}`,
+    graph.stitching_enabled
+      ? null
+      : (signal: AbortSignal) => client.continuations(current.project ?? target.project, current.object_name, current.column_name, signal),
+    `cont:${current.project ?? target.project}:${current.node_id}`,
   )
   const tracks = trackLookup.status === 'success' ? trackLookup.data : []
 
@@ -218,7 +265,7 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
           node,
           mode: modeOf(node.node_id),
           via: isCurrent ? via : null,
-          onDetails: () => via && setDetailStep(via.step_ids[0] ?? null),
+          onDetails: () => via?.step_ids[0] && openDetail(via.step_ids[0], via.project),
           tracks: isCurrent ? tracks : [],
           onTrack,
         },
@@ -235,7 +282,7 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
         id: e.edge_id,
         source: e.to_node,
         target: e.from_node,
-        label: `hop ${e.hop} · ${relationStyle(e.relation_type).label}`,
+        label: `hop ${e.hop} · ${relationStyle(e.relation_type).label}${e.project ? ` · ${e.project}` : ''}`,
         labelStyle: { fontSize: 11, fill: '#1f2933' },
         labelBgPadding: [6, 3] as [number, number],
         labelBgBorderRadius: 4,
@@ -270,11 +317,16 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
   const backInstruction = mustPickBack && !backNode ? `This column is reached from ${downstream.length} places. Pick where to go back to.` : null
 
   return (
-    <section className="panel graph-walk" aria-label="Graph walkthrough">
-      <div className="walk-bar graph-walk-bar">
+    <div className={showAnchors ? 'workspace' : undefined} role={showAnchors ? 'region' : undefined} aria-label={showAnchors ? 'Lineage session' : undefined}>
+      {showAnchors && object && column && (
+        <TargetPanel project={target.project} appName={appName} object={object} column={column} allObjects={allObjects ?? [object]} />
+      )}
+    <section className={presentation === 'list' ? 'panel choices-panel stitched-choices-panel' : 'panel graph-walk'} aria-label={presentation === 'list' ? 'Stitched list walkthrough' : 'Graph walkthrough'}>
+      {(graph.warnings?.length ?? 0) > 0 && <p className="stitching-warnings" role="note">{graph.warnings!.join(' ')}</p>}
+      <div className={presentation === 'list' ? 'walk-bar' : 'walk-bar graph-walk-bar'}>
         <div className="panel-head">
           <h2 className="panel-title">Where does this come from?</h2>
-            <span className="app-badge">{appName ?? target.project}</span>
+            <span className="app-badge">{current.project ?? appName ?? target.project}</span>
           <span className="hop-badge">Step {walk.path.length + 1}</span>
         </div>
         <p className="walk-instruction" aria-live="polite">
@@ -312,7 +364,11 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
         </div>
       </div>
 
-      <div className="graph-canvas graph-walk-canvas" data-testid="walk-canvas">
+      {presentation === 'list' ? (
+        <div className="block stitched-current">
+          <Details node={current} via={via} onDetails={() => via?.step_ids[0] && openDetail(via.step_ids[0], via.project)} tracks={tracks} onTrack={onTrack} />
+        </div>
+      ) : <div className="graph-canvas graph-walk-canvas" data-testid="walk-canvas">
         <ReactFlow
           nodes={flow.nodes}
           edges={flow.edges}
@@ -333,11 +389,14 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
             <FitAll focusId={current.node_id} />
           </Panel>
         </ReactFlow>
-      </div>
+      </div>}
 
-      {upstream.length > 1 && (
-        <div className="block">
-          <h3 className="block-title">Pick one to follow</h3>
+      <div className={presentation === 'list' ? 'block block-choices' : undefined}>
+        {presentation === 'list' && upstream.length > 0 && <h3 className="block-title">Pick one to follow</h3>}
+        <div className={presentation === 'list' ? 'choices-scroll' : undefined}>
+      {(upstream.length > 1 || (presentation === 'list' && upstream.length > 0)) && (
+        <div className={presentation === 'list' ? undefined : 'block'}>
+          {presentation !== 'list' && <h3 className="block-title">Pick one to follow</h3>}
           <ul className="cards" aria-label="Upstream mappings">
             {upstream.map((e) => {
               const n = nodes.get(e.to_node)!
@@ -371,7 +430,8 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
                       </span>
                     )}
                     <span className="card-meta">{e.component_name ?? 'No component'}</span>
-                    <span className="card-meta">{n.role === 'source' ? 'Ultimate source' : 'Continues upstream'}</span>
+                    {e.project && <span className="card-meta">{e.project}</span>}
+                    <span className="card-meta">{n.bridge_project ? `${roleLabel(n)} · ${n.project} → ${n.bridge_project}` : n.role === 'source' ? 'Ultimate source' : 'Continues upstream'}</span>
                   </button>
                 </li>
               )
@@ -400,11 +460,20 @@ function Walk({ graph, client, target, onTrack, onLeave, returnTo, appName }: Wa
           </ul>
         </div>
       )}
+        </div>
+      </div>
 
+    </section>
+      {showAnchors && (
+        <section className="panel" aria-label="Ultimate sources">
+          <h2 className="panel-title">Ultimate sources</h2>
+          <SourceList sources={visibleSources} onDetails={(stepId, _trigger, project) => openDetail(stepId, project)} />
+        </section>
+      )}
       {detailStep && (
         <DetailDrawer client={bound} stepId={detailStep} developer={developer} onDeveloperChange={setDeveloper} onClose={() => setDetailStep(null)} />
       )}
-    </section>
+    </div>
   )
 }
 

@@ -27,6 +27,8 @@ export interface Project {
   catalog_order?: number
   /** Warnings when the catalog and the databases disagree. */
   catalog_notes?: string[]
+  upstream_project?: string | null
+  bridge_tables?: string[] | null
 }
 
 export interface BusinessProcess {
@@ -197,12 +199,18 @@ export interface RouteStep {
   relation_type: string
   component_name: string | null
   business_process_name?: string | null
+  project?: string | null
+  bridge_project?: string | null
+  bridge_status?: string | null
 }
 
 export interface SummarySource {
   terminal_id: string
   /** Step of the mapping that reads from this source; used by the Details drawer. */
   leaf_step_id?: string | null
+  project?: string | null
+  bridge_project?: string | null
+  bridge_status?: string | null
   object_name: string
   column_name: string
   object_type: string | null
@@ -241,6 +249,9 @@ export interface TableSummary {
   object: TargetObject
   totals: { columns: number; with_lineage: number }
   columns: SummaryColumn[]
+  stitching_enabled?: boolean
+  stitched_projects?: string[]
+  warnings?: string[]
 }
 
 export interface GraphNode {
@@ -254,6 +265,9 @@ export interface GraphNode {
   result_expression: string | null
   hops_min: number
   hops_max: number
+  project?: string | null
+  bridge_project?: string | null
+  bridge_status?: string | null
 }
 
 export interface GraphEdge {
@@ -267,6 +281,8 @@ export interface GraphEdge {
   condition: string | null
   result_expression: string | null
   hop: number
+  project?: string | null
+  business_process_name?: string | null
 }
 
 export interface ColumnGraph {
@@ -277,4 +293,7 @@ export interface ColumnGraph {
   nodes: GraphNode[]
   edges: GraphEdge[]
   totals: { nodes: number; edges: number; sources: number; hops_max: number }
+  stitching_enabled?: boolean
+  stitched_projects?: string[]
+  warnings?: string[]
 }

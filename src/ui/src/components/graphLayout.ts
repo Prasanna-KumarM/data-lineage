@@ -16,7 +16,7 @@ export interface PlacedNode {
 
 export function nodeHeight(node: ColumnGraph['nodes'][number]): number {
   const nameLines = Math.ceil(`${node.object_name}.${node.column_name}`.length / NAME_CHARS_PER_LINE)
-  const extra = (node.condition ? 1 : 0) + (node.result_expression ? 1 : 0) + Math.max(0, nameLines - 1)
+  const extra = (node.condition ? 1 : 0) + (node.result_expression ? 1 : 0) + (node.project ? 1 : 0) + Math.max(0, nameLines - 1)
   return BASE_HEIGHT + extra * LINE_HEIGHT
 }
 

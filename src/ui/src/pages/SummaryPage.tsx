@@ -32,6 +32,7 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
   const [graphColumn, setGraphColumn] = useState<{ id: string; name: string } | null>(null)
   const closeGraph = useCallback(() => setGraphColumn(null), [])
   const [detailStep, setDetailStep] = useState<string | null>(null)
+  const [detailProject, setDetailProject] = useState<string | null>(null)
   const [developer, setDeveloper] = useState(false)
   const [showLookupDrivers, setShowLookupDrivers] = useState(true)
 
@@ -137,7 +138,7 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
         <>
           <nav className="crumbs" aria-label="Summary navigation">
             <a href={formatRoute({ name: 'summary', project, objectId: null })}>← All target tables</a>
-            {client.summaryExportUrl && (
+            {client.summaryExportUrl && projects.status === 'success' && summary.status === 'success' && (
               <a className="download-link" href={client.summaryExportUrl(project, route.objectId!, showLookupDrivers)} download>
                 Download Excel
               </a>
@@ -157,6 +158,16 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
                   {summary.data.totals.columns} columns · {summary.data.totals.with_lineage} with lineage
                 </p>
               </header>
+              {summary.data.stitching_enabled && (
+                <p className="stitching-status" role="note">
+                  Lineage: {(summary.data.stitched_projects ?? [project]).join(' → ')}
+                </p>
+              )}
+              {(summary.data.warnings?.length ?? 0) > 0 && (
+                <ul className="stitching-warnings" aria-label="Stitching warnings">
+                  {summary.data.warnings!.map((warning) => <li key={warning}>{warning}</li>)}
+                </ul>
+              )}
               <SummaryTable
                 key={`${project}/${route.objectId}`}
                 summary={summary.data}
@@ -166,7 +177,10 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
                   navigate({ name: 'lineage', project, objectId: route.objectId, columnId: column.column_id })
                 }
                 onOpenGraph={(column) => setGraphColumn({ id: column.column_id, name: column.column_name })}
-                onOpenDetail={(stepId) => setDetailStep(stepId)}
+                onOpenDetail={(stepId, _trigger, owner) => {
+                  setDetailProject(owner ?? project)
+                  setDetailStep(stepId)
+                }}
               />
               {graphColumn && (
                 <GraphDialog
@@ -179,7 +193,7 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
               )}
               {detailStep && project && (
                 <DetailDrawer
-                  client={bindProject(client, project)}
+                  client={bindProject(client, detailProject ?? project)}
                   stepId={detailStep}
                   developer={developer}
                   onDeveloperChange={setDeveloper}
