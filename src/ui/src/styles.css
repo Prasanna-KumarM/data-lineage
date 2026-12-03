@@ -610,6 +610,17 @@ button.dot:focus-visible {
   margin: 0 0 8px;
 }
 
+.business-description-label {
+  margin: 8px 0 4px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.business-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .drawer-flow {
   display: flex;
   flex-wrap: wrap;

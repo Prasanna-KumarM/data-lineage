@@ -51,6 +51,14 @@ function Body({ detail, developer }: { detail: StepDetail; developer: boolean })
         </dl>
       </section>
 
+      {detail.source.business_description && (
+        <section className="drawer-section" aria-label="Business descriptions">
+          <h3>Business descriptions</h3>
+          <h4 className="business-description-label">Source: {endpointText(detail.source)}</h4>
+          <p className="business-description">{detail.source.business_description}</p>
+        </section>
+      )}
+
       {(detail.fpl_source_feeds?.length ?? 0) > 0 && (
         <section className="drawer-section" aria-label="FPL source feeds">
           <h3>FPL source feeds</h3>

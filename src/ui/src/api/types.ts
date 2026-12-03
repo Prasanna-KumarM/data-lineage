@@ -134,6 +134,7 @@ export interface Endpoint {
   object_type: string | null
   column_id: string | null
   column_name: string | null
+  business_description?: string | null
 }
 
 export interface Dependency {

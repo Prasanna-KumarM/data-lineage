@@ -165,6 +165,7 @@ describeReal('relation detail drawer on the real SP_CLO lineage', () => {
     await within(drawer).findByRole('region', { name: 'Mapping' })
     expect(within(drawer).queryByRole('region', { name: 'Expression' })).toBeNull()
     expect(within(drawer).queryByRole('region', { name: 'Persistence' })).toBeNull()
+    expect(within(drawer).queryByRole('region', { name: 'Business descriptions' })).toBeNull()
   })
 
   it('hides IDs until the developer toggle is on, and keeps the choice across cards', async () => {
@@ -262,8 +263,14 @@ describe('relation detail drawer with a scripted client', () => {
     expect((await within(drawer).findByRole('status')).textContent).toBe('Loading details…')
     release({
       step_id: 'p1', path_id: 'p1', lineage_level: 0, hop_count: 1, relation_id: 'r-p1', relation_type: 'EXPLICIT_INATTR',
-      source: { object_id: 'o', object_name: 'SRC', object_type: 'DataObject', column_id: 'c', column_name: 'p1' },
-      target: { object_id: 'o', object_name: 'TGT', object_type: 'DataObject', column_id: 'c', column_name: 'T' },
+      source: {
+        object_id: 'o', object_name: 'SRC', object_type: 'DataObject', column_id: 'c', column_name: 'p1',
+        business_description: 'First source line.\n\nSecond source paragraph with a longer explanation.',
+      },
+      target: {
+        object_id: 'o', object_name: 'TGT', object_type: 'DataObject', column_id: 't', column_name: 'T',
+        business_description: 'Target description.\nSecond target line.',
+      },
       component: { component_id: null, component_name: 'Comp', component_type: null },
       business_process: { business_process_id: null, business_process_name: 'BP' },
       confidence: { confidence_class: 'Explicit', reason_code: null, reason: null },
@@ -283,6 +290,14 @@ describe('relation detail drawer with a scripted client', () => {
     })
     expect(await within(drawer).findByRole('region', { name: 'Mapping' })).toBeTruthy()
     expect(document.body.textContent).toContain('SRC.p1')
+    const descriptions = within(drawer).getByRole('region', { name: 'Business descriptions' })
+    expect(within(descriptions).getByRole('heading', { name: 'Source: SRC.p1' })).toBeTruthy()
+    expect(within(descriptions).queryByRole('heading', { name: 'Target: TGT.T' })).toBeNull()
+    expect(textOf(descriptions)).not.toContain('Target description.')
+    expect(descriptions.querySelector('.business-description')?.textContent).toBe(
+      'First source line.\n\nSecond source paragraph with a longer explanation.',
+    )
+    expect(descriptions.querySelectorAll('.business-description')).toHaveLength(1)
     const feeds = await within(drawer).findByRole('region', { name: 'FPL source feeds' })
     expect(textOf(feeds)).toContain('TIP_AMS_EOD')
     expect(textOf(feeds)).toContain('TIP_AMS_CHARGES v7')
