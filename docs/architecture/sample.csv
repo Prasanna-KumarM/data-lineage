@@ -1043,3 +1043,44 @@ GROUP BY root_target_object_id, root_target_column_id,
 
 "root_target_object_name","root_target_column_name","business_process_id","business_process_name","step_count","path_count","first_level","last_level"
 AR_PAR_LOAN_EVENTS,CONTRACT_ID,BPR_07c5ae00ffb60874e780a19d9cc5071407f802be1b8a7752d741ea54e6d0f3d5,AR_CLO_EVENT_PROCESSING,2,1,0,1
+
+
+------------
+--NEW QUERIES
+------------
+CREATE TEMP VIEW export_steps AS
+SELECT *
+FROM main.business_lineage_step
+WHERE root_target_object_id =
+    'OBJ_142eaf5b73ae8a2561585161d804e8a7649c35b526804965751df171f967d450'
+  AND root_target_column_id IN (
+    'COL_6de91a4616ec39574745967df1843a20fc37e30c5fccb2ff1e41d13ee8858e66',
+    'COL_0b28d5ddee95fbbe8e2c097f750e6e778f7b93320fbd23ba33de80b19280f6ec'
+  );
+
+
+CREATE TEMP VIEW export_bridge_invocations AS
+SELECT i.*
+FROM business_process_invocation i
+JOIN business_process caller
+  ON caller.business_process_id = i.calling_business_process_id
+WHERE caller.project_name = 'GP_CLO'
+  AND i.referenced_business_process_id IN (
+    'BPR_2fc7118e9cf14db3e8ec5e2ee52a05c726941ee4f67bd68bb1379ace8f476265',
+    'BPR_74782fd9c3dd3feb6865f4b63c46739cd76dd97074d271eb49b09bd7ff835cd0'
+  );
+
+-- business_process_invocation.csv
+SELECT * FROM export_bridge_invocations;
+
+-- additional_component.csv
+SELECT * FROM component
+WHERE component_id IN (
+    SELECT call_component_id FROM export_bridge_invocations
+);
+
+-- additional_business_process.csv
+SELECT * FROM business_process
+WHERE business_process_id IN (
+    SELECT calling_business_process_id FROM export_bridge_invocations
+);
