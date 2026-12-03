@@ -130,6 +130,7 @@ class EndpointOut(BaseModel):
     object_type: Optional[str] = None
     column_id: Optional[str] = None
     column_name: Optional[str] = None
+    business_description: Optional[str] = None
 
 
 class ComponentOut(BaseModel):

@@ -5,6 +5,7 @@ Values are exposed as stored in the generated lineage data; nothing is reinterpr
 import sqlite3
 from typing import Any
 
+from lineage_api.business_descriptions import column_descriptions
 from lineage_api.upstream import StepNotFound
 
 
@@ -65,6 +66,7 @@ def get_relation_detail(conn: sqlite3.Connection, relation_id: str) -> dict[str,
         (relation_id,),
     ).fetchall()
     dependencies = [dict(d) for d in conn.execute(_DEPENDENCY_SQL, (relation_id,))]
+    descriptions = column_descriptions(conn, {row["source_column_id"]})
 
     persistence = None
     if row["relation_type"] == "NOT_PERSISTED":
@@ -77,7 +79,7 @@ def get_relation_detail(conn: sqlite3.Connection, relation_id: str) -> dict[str,
     return {
         "relation_id": row["relation_id"],
         "relation_type": row["relation_type"],
-        "source": _endpoint(row, "source"),
+        "source": {**_endpoint(row, "source"), "business_description": descriptions.get(row["source_column_id"])},
         "target": _endpoint(row, "target"),
         "component": {
             "component_id": row["component_id"],

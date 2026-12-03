@@ -1,6 +1,7 @@
 """Build an Excel workbook for one target table's lineage summary."""
 import io
 import sqlite3
+import textwrap
 from typing import Any
 
 from openpyxl import Workbook
@@ -8,6 +9,8 @@ from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+
+from lineage_api.business_descriptions import column_descriptions
 
 _HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 _TARGET_FILL = PatternFill("solid", fgColor="DBEAFE")
@@ -55,7 +58,9 @@ def _db_name(conn: sqlite3.Connection) -> str:
         return "unknown"
 
 
-def _style_sheet(sheet, widths: list[int], wrap_from_row: int = 2) -> None:
+def _style_sheet(
+    sheet, widths: list[int], wrap_from_row: int = 2, description_columns: tuple[int, ...] = (),
+) -> None:
     for cell in sheet[1]:
         cell.font = _HEADER_FONT
         cell.fill = _HEADER_FILL
@@ -66,6 +71,15 @@ def _style_sheet(sheet, widths: list[int], wrap_from_row: int = 2) -> None:
     for row in sheet.iter_rows(min_row=wrap_from_row):
         for cell in row:
             cell.alignment = _WRAP
+        if any(row[index - 1].value for index in description_columns):
+            line_counts = [
+                sum(
+                    len(textwrap.wrap(line, width=widths[index - 1] - 2)) or 1
+                    for line in str(row[index - 1].value or "").split("\n")
+                )
+                for index in range(1, len(row) + 1)
+            ]
+            sheet.row_dimensions[row[0].row].height = min(409, 15 * (max(line_counts) + 1))
 
 
 def _lookup_path(target: str, route: list[dict[str, Any]]) -> CellRichText:
@@ -96,6 +110,7 @@ def _fpl_feed_columns(feeds: list[dict[str, Any]]) -> tuple[str, str]:
 def _summary_sheet(
     wb: Workbook, object_name: str, columns: list[dict[str, Any]],
     show_lookup_drivers: bool, fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
+    descriptions: dict[str, str],
 ) -> None:
     """One row per complete lineage path, or a note for a column without lineage."""
     sheet = wb.active
@@ -103,12 +118,16 @@ def _summary_sheet(
     sheet.append([
         "Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path",
         "FPL Delivery set", "Source File Name",
+        "Source Business Description",
     ])
     for column in columns:
         sources = column["paths"] or [None]
         for source in sources:
             if source is None:
-                sheet.append([object_name, column["column_name"], "No lineage", "", "", "", "", "", ""])
+                sheet.append([
+                    object_name, column["column_name"], "No lineage", "", "", "", "", "", "",
+                    "",
+                ])
             else:
                 path = " ← ".join(
                     [f"{object_name}.{column['column_name']}", *(step["endpoint"] for step in source["route"])]
@@ -126,22 +145,27 @@ def _summary_sheet(
                     path,
                     delivery_sets,
                     source_files,
+                    descriptions.get(source.get("column_id"), ""),
                 ])
             r = sheet.max_row
             sheet.cell(row=r, column=1).fill = _TARGET_FILL
             sheet.cell(row=r, column=2).fill = _TARGET_FILL
             sheet.cell(row=r, column=3).fill = _SOURCE_FILL
             sheet.cell(row=r, column=4).fill = _SOURCE_FILL
-    _style_sheet(sheet, [26, 24, 30, 26, 40, 40, 90, 30, 80])
+    _style_sheet(sheet, [26, 24, 30, 26, 40, 40, 90, 30, 80, 60], description_columns=(10,))
 
 
 def _mappings_sheet(
     wb: Workbook, object_name: str, columns: list[dict[str, Any]],
     fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
+    descriptions: dict[str, str],
 ) -> None:
     """One row per distinct target column / ultimate source combination."""
     sheet = wb.create_sheet("Mappings")
-    sheet.append(["Target object", "Target column", "Source object", "Source column", "FPL Delivery set", "Source File Name"])
+    sheet.append([
+        "Target object", "Target column", "Source object", "Source column", "FPL Delivery set", "Source File Name",
+        "Source Business Description",
+    ])
     seen: set[tuple[str, str, str, str]] = set()
     for column in columns:
         for source in column["sources"]:
@@ -149,8 +173,11 @@ def _mappings_sheet(
             if row not in seen:
                 seen.add(row)
                 delivery_sets, source_files = _fpl_feed_columns(fpl_feeds_by_table.get(source["object_name"], []))
-                sheet.append((*row, delivery_sets, source_files))
-    _style_sheet(sheet, [30, 26, 30, 26, 30, 80])
+                sheet.append((
+                    *row, delivery_sets, source_files,
+                    descriptions.get(source.get("column_id"), ""),
+                ))
+    _style_sheet(sheet, [30, 26, 30, 26, 30, 80, 60], description_columns=(7,))
 
 
 def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]]) -> None:
@@ -204,6 +231,7 @@ _GLOSSARY = [
     ("N mappings", "A path written by more than one mapping (same endpoints, different relation/component). The count names how many."),
     ("EXPR", "The driving expression: the condition that decides whether the mapping applies."),
     ("OUTPUT", "The result expression: how the value is computed."),
+    ("Source Business Description", "The MATCHED data-model description of the ultimate source column, matched by canonical column ID. Blank when unavailable."),
     ("Traversal path", "The stored objects and references a lookup goes through. Shown only for Lookup mappings; blank for other mapping kinds or when no lookup traversal was recorded."),
     ("Business process", "The process that wrote the mapping. Zone-wise feeds of one table appear as one Business Process per zone."),
 ]
@@ -217,7 +245,7 @@ def _legend_sheet(wb: Workbook, conn: sqlite3.Connection, project: str) -> None:
         ("Extracted at", _extraction_timestamp(conn)),
         ("", ""),
         ("Summary sheet", "One row per lineage path from a target column to an ultimate source."),
-        ("Mappings sheet", "Distinct target column / ultimate source pairs; one row each, nothing else."),
+        ("Mappings sheet", "Distinct target column / ultimate source pairs, with FPL feed details and business descriptions."),
         ("Steps sheet", "One row per hop of each lineage path. 'From' is the column being read; 'To' is what it feeds."),
         ("", ""),
         ("Glossary", ""),
@@ -244,8 +272,14 @@ def build_table_workbook(
 ) -> bytes:
     wb = Workbook()
     feeds_by_table = fpl_feeds_by_table or {}
-    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers, feeds_by_table)
-    _mappings_sheet(wb, object_name, summary["columns"], feeds_by_table)
+    column_ids = set()
+    for column in summary["columns"]:
+        for source in [*column["sources"], *column["paths"]]:
+            if source.get("column_id"):
+                column_ids.add(source["column_id"])
+    descriptions = column_descriptions(conn, column_ids)
+    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers, feeds_by_table, descriptions)
+    _mappings_sheet(wb, object_name, summary["columns"], feeds_by_table, descriptions)
     _steps_sheet(wb, object_name, summary["columns"])
     _legend_sheet(wb, conn, project)
     buffer = io.BytesIO()

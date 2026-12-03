@@ -57,6 +57,7 @@ def _paths(graph: StepGraph, roots: list[str]):
         yield {
             "object_name": step["source_object_name"],
             "column_name": step["source_column_name"],
+            "column_id": step["source_column_id"],
             "condition": step["driving_expression"],
             "result_expression": step["result_expression"],
             "route": route,
@@ -151,6 +152,7 @@ def _analyze_column(steps: list[sqlite3.Row], path_limit: int | None = PATH_PREV
                 "leaf_step_id": entry["leaf_step_id"],
                 "object_name": entry["object_name"],
                 "column_name": entry["column_name"],
+                "column_id": entry["column_id"],
                 "object_type": entry["object_type"],
                 "kind": source_kind(entry["object_type"], leaf_types),
                 "condition": entry["condition"],

@@ -43,13 +43,14 @@ def test_workbook_rows_match_the_summary(sp_clo_client):
     mappings = [[c.value for c in row] for row in wb["Mappings"].iter_rows(min_row=2)]
     assert [c.value for c in wb["Mappings"][1]] == [
         "Target object", "Target column", "Source object", "Source column", "FPL Delivery set", "Source File Name",
+        "Source Business Description",
     ]
     assert len(mappings) == len({tuple(r) for r in mappings})
     assert len(mappings) == sum(len(c["sources"]) for c in summary["columns"] if c["sources"])
     assert [r for r in mappings if r[1] == "FDK_MT"] == [
-        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTCS_BOOK_CODE", None, None],
-        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTC_BOOK_CODE", None, None],
-        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTS_BOOK_CODE", None, None],
+        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTCS_BOOK_CODE", None, None, None],
+        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTC_BOOK_CODE", None, None, None],
+        ["CM_PAR_LOAN_TRADES", "FDK_MT", "CM_CLO_OFFER", "OFR_HTS_BOOK_CODE", None, None, None],
     ]
 
     sheet = wb["Summary"]
@@ -57,6 +58,7 @@ def test_workbook_rows_match_the_summary(sp_clo_client):
     assert headers == [
         "Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path",
         "FPL Delivery set", "Source File Name",
+        "Source Business Description",
     ]
     rows = [[c.value for c in row] for row in sheet.iter_rows(min_row=2)]
     assert len(rows) == sum(max(1, sum(s["route_count"] for s in c["sources"])) for c in summary["columns"])
@@ -258,3 +260,69 @@ def test_steps_preserve_stored_lookup_traversal_paths(sp_clo_client, enabled):
     assert all(row[11] is None for row in other_mappings)
     assert book["Steps"].column_dimensions["L"].width == 90
     assert book["Steps"]["L2"].alignment.wrap_text
+
+
+@pytest.mark.parametrize("grouped_target", [False, True])
+@pytest.mark.parametrize("mapping_status", ["MATCHED", "MISSING", "AMBIGUOUS", "UNRESOLVED"])
+def test_business_descriptions_use_exact_column_ids_and_preserve_lines(tmp_path, grouped_target, mapping_status):
+    import shutil
+
+    database = tmp_path / "lineage.db"
+    shutil.copy(ROOT / "outputs" / "SP_CLO" / "lineage.db", database)
+    source_description = "Source first line.\n\n" + "Long business explanation. " * 12
+    target_description = "Target first line.\nTarget second line."
+    with sqlite3.connect(database) as conn:
+        source_id = conn.execute(
+            """SELECT c.column_id FROM canonical_column c JOIN canonical_object o ON o.object_id=c.object_id
+               WHERE o.object_name='CM_CLO_OFFER' AND c.column_name='OFR_HTCS_BOOK_CODE'"""
+        ).fetchone()[0]
+        target_ids = [row[0] for row in conn.execute(
+            """SELECT c.column_id FROM canonical_column c JOIN canonical_object o ON o.object_id=c.object_id
+               WHERE o.object_name='CM_PAR_LOAN_TRADES' AND c.column_name='FDK_MT'"""
+        )]
+        conn.execute("""CREATE TABLE data_model_column_mapping (
+            column_id TEXT PRIMARY KEY REFERENCES canonical_column(column_id),
+            business_description TEXT, mapping_status TEXT NOT NULL)""")
+        conn.execute(
+            "INSERT INTO data_model_column_mapping VALUES (?,?,?)",
+            (source_id, source_description if mapping_status == "MATCHED" else None, mapping_status),
+        )
+        conn.executemany(
+            "INSERT INTO data_model_column_mapping VALUES (?,?,?)",
+            [(column_id, target_description, "MATCHED") for column_id in target_ids],
+        )
+    client = TestClient(create_app(str(database)))
+    object_id = _target_id(client, "CM_PAR_LOAN_TRADES")
+    summary = client.get(f"/targets/{object_id}/summary", params={"project": "SP_CLO"}).json()
+    column = next(column for column in summary["columns"] if column["column_name"] == "FDK_MT")
+    source = next(source for source in column["sources"] if source["column_name"] == "OFR_HTCS_BOOK_CODE")
+    detail = client.get(f"/steps/{source['leaf_step_id']}", params={"project": "SP_CLO"}).json()
+    expected_source = source_description if mapping_status == "MATCHED" else None
+    assert detail["source"]["business_description"] == expected_source
+    assert detail["target"]["business_description"] is None
+    if grouped_target:
+        book = _book(client.get(f"/targets/{object_id}/export.xlsx", params={"project": "SP_CLO"}))
+    else:
+        from lineage_api.export import build_table_workbook
+        from lineage_api.summary import summarize_table
+
+        with sqlite3.connect(database) as conn:
+            conn.row_factory = sqlite3.Row
+            physical_id = conn.execute(
+                "SELECT object_id FROM canonical_column WHERE column_id=?", (target_ids[0],)
+            ).fetchone()[0]
+            physical_summary = summarize_table(conn, "SP_CLO", physical_id)
+            book = load_workbook(io.BytesIO(build_table_workbook(
+                conn, "SP_CLO", "CM_PAR_LOAN_TRADES", physical_summary,
+            )))
+    for name in ("Summary", "Mappings"):
+        sheet = book[name]
+        assert "Target Business Description" not in [cell.value for cell in sheet[1]]
+        rows = [row for row in sheet.iter_rows(min_row=2) if row[1].value == "FDK_MT"]
+        source_row = next(row for row in rows if row[3].value == "OFR_HTCS_BOOK_CODE")
+        assert source_row[-1].value == expected_source
+        assert source_row[-1].alignment.wrap_text
+        if expected_source:
+            assert sheet.row_dimensions[source_row[0].row].height >= 45
+        other_rows = [row for row in rows if row[3].value != "OFR_HTCS_BOOK_CODE"]
+        assert other_rows and all(row[-1].value is None for row in other_rows)
