@@ -197,6 +197,16 @@ def test_stitched_export_resolves_fpl_feeds_and_description_in_source_database(s
                VALUES ('CLO','AR_CLO_ACCOUNTING_EVENTS',?,'CLO_EOD','FPL_EVENTS',?,'EXACT')""",
             [(unit, f"SOURCE_{unit}.*\\.txt") for unit in range(1, 5)],
         )
+        upstream.execute("""CREATE TABLE fpl_view_column_mapping (
+            mapping_id TEXT, par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER,
+            portal_view_name TEXT, par_column_id TEXT, fpl_source_table TEXT, fpl_source_column TEXT,
+            expression TEXT, mapping_kind TEXT, mapping_status TEXT, branch_index INTEGER, output_ordinal INTEGER
+        )""")
+        upstream.executemany("INSERT INTO fpl_view_column_mapping VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+            (f"mapping-{unit}", "CLO", "AR_CLO_ACCOUNTING_EVENTS", unit, "VIEW", column_id,
+             "FPL_EVENTS", f"source_{unit}", None, "DIRECT", "MATCHED", 1, 1)
+            for unit in range(1, 5)
+        ])
     with sqlite3.connect(stitch_outputs / "GP_CLO" / "lineage.db") as downstream:
         downstream.execute("INSERT INTO canonical_object VALUES (?,?,?,?)", source_object)
         downstream.execute("INSERT INTO canonical_column VALUES (?,?,?,?,?,?)", source_column)
@@ -209,6 +219,15 @@ def test_stitched_export_resolves_fpl_feeds_and_description_in_source_database(s
                (par_source,par_table_name,par_processing_unit,portal_delivery_set,source_file_name,match_status)
                VALUES ('CLO','AR_CLO_ACCOUNTING_EVENTS',1,'WRONG_DELIVERY','wrong.txt','EXACT')"""
         )
+        downstream.execute("""CREATE TABLE fpl_view_column_mapping (
+            mapping_id TEXT, par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER,
+            portal_view_name TEXT, par_column_id TEXT, fpl_source_table TEXT, fpl_source_column TEXT,
+            expression TEXT, mapping_kind TEXT, mapping_status TEXT, branch_index INTEGER, output_ordinal INTEGER
+        )""")
+        downstream.execute("INSERT INTO fpl_view_column_mapping VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+            "wrong", "CLO", "AR_CLO_ACCOUNTING_EVENTS", 1, "VIEW", column_id,
+            "WRONG_TABLE", "wrong_column", None, "DIRECT", "MATCHED", 1, 1,
+        ))
     client = stitched_client(stitch_outputs)
     target, _, _ = ui_target(client)
     response = client.get(f"/targets/{target['object_id']}/export.xlsx", params={"project": "GP_CLO"})
@@ -225,6 +244,20 @@ def test_stitched_export_resolves_fpl_feeds_and_description_in_source_database(s
         assert description.value == "Upstream description.\nSecond paragraph."
         assert description.alignment.wrap_text
         assert sheet.row_dimensions[row[0].row].height >= 75
+        if name == "Summary":
+            assert row[headers.index("FPL mappings")].value.splitlines() == [
+                f"FPL_EVENTS_Not available.source_{unit} ( SOURCE_{unit}.*\\.txt )"
+                for unit in range(1, 5)
+            ]
+    sheet = book["FPL details"]
+    headers = [cell.value for cell in sheet[1]]
+    rows = [dict(zip(headers, row)) for row in sheet.iter_rows(min_row=2, values_only=True) if row[3] == "AEF_OFFER_ID"]
+    assert len(rows) == 4
+    for unit, row in enumerate(rows, start=1):
+        assert row["Source project"] == "SP_CLO"
+        assert row["FPL interface ID"] == "CLO_EOD"
+        assert row["FPL column"] == f"source_{unit}"
+        assert row["Input file pattern"] == f"SOURCE_{unit}.*\\.txt"
 
 
 def test_unresolved_stitching_warning_is_preserved_in_workbook(stitch_outputs):

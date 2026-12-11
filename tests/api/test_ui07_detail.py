@@ -14,6 +14,7 @@ from lineage_api.detail import (  # noqa: E402
     get_relation_detail,
     get_step_detail,
 )
+from lineage_api.fpl_source_mapping import source_column_mappings, source_file_feeds  # noqa: E402
 from lineage_api.migrations import add_business_process_columns  # noqa: E402
 from lineage_api.upstream import (  # noqa: E402
     StepNotFound,
@@ -45,6 +46,91 @@ def _steps_of_type(conn, relation_type):
         "SELECT step_id FROM business_lineage_step WHERE relation_type = ? ORDER BY step_id",
         (relation_type,),
     )]
+
+
+def test_fpl_column_mappings_use_exact_id_and_complete_feed_key(tmp_path):
+    with sqlite3.connect(":memory:") as conn:
+        assert source_column_mappings(conn, "col") == []
+        conn.executescript("""
+            CREATE TABLE fpl_view_column_mapping (
+                mapping_id TEXT, par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER,
+                portal_view_name TEXT, par_column_id TEXT, fpl_source_table TEXT, fpl_source_column TEXT,
+                expression TEXT, mapping_kind TEXT, mapping_status TEXT, branch_index INTEGER, output_ordinal INTEGER
+            );
+            CREATE TABLE fpl_source_file_mapping (
+                par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER, portal_delivery_set TEXT
+            );
+        """)
+        conn.executemany("INSERT INTO fpl_source_file_mapping VALUES (?,?,?,?)", [
+            ("TIP", "TABLE_A", 1, "CORRECT"), ("OTHER", "TABLE_A", 1, "WRONG_SOURCE"),
+            ("TIP", "TABLE_B", 1, "WRONG_TABLE"),
+        ])
+        conn.executemany("INSERT INTO fpl_view_column_mapping VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+            ("one", "TIP", "TABLE_A", 1, "VIEW", "col", "FPL_A", "source_a", "source_a", "DIRECT", "MATCHED", 1, 1),
+            ("two", "TIP", "TABLE_A", 1, "VIEW", "col", "FPL_B", "source_b", "UPPER(source_b)", "EXPRESSION", "MATCHED", 2, 1),
+            ("three", "TIP", "TABLE_A", 1, "VIEW", "col", None, None, None, None, "UNRESOLVED", None, None),
+            ("other", "TIP", "TABLE_A", 1, "VIEW", "other_col", "FPL_C", "wrong", "wrong", "DIRECT", "MATCHED", 1, 1),
+        ])
+        rows = source_column_mappings(conn, "col")
+        assert len(rows) == 3
+        assert {row["delivery_set"] for row in rows} == {"CORRECT"}
+        assert {row["mapping_status"] for row in rows} == {"MATCHED", "UNRESOLVED"}
+        assert next(row for row in rows if row["mapping_id"] == "two")["expression"] == "UPPER(source_b)"
+        assert source_column_mappings(conn, "missing") == []
+
+
+def test_fpl_feed_interface_id_is_used_only_when_field_exists():
+    with sqlite3.connect(":memory:") as conn:
+        conn.execute("""CREATE TABLE fpl_source_file_mapping (
+            par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER, portal_delivery_set TEXT,
+            portal_view_name TEXT, fpl_table_name TEXT, fpl_table_version TEXT, source_file_name TEXT,
+            match_status TEXT)""")
+        conn.execute("INSERT INTO fpl_source_file_mapping VALUES ('TIP','SRC',1,'DELIVERY','VIEW','FPL','5','file.*','EXACT')")
+        row = source_file_feeds(conn, "SRC")[0]
+        assert row["fpl_interface_id"] is None
+        assert (row["par_source"], row["par_table_name"], row["par_processing_unit"]) == ("TIP", "SRC", 1)
+        conn.execute("ALTER TABLE fpl_source_file_mapping ADD COLUMN fpl_interface_id TEXT")
+        conn.execute("UPDATE fpl_source_file_mapping SET fpl_interface_id='IFACE-1'")
+        assert source_file_feeds(conn, "SRC")[0]["fpl_interface_id"] == "IFACE-1"
+
+
+def test_fpl_column_mappings_are_exposed_on_owning_step(tmp_path):
+    from fastapi.testclient import TestClient
+    from lineage_api.app import create_app
+
+    original = ROOT / "outputs" / "SP_CLO" / "lineage.db"
+    if not original.is_file():
+        pytest.skip("SP_CLO lineage DB is not available")
+    database = tmp_path / "lineage.db"
+    shutil.copy(original, database)
+    with sqlite3.connect(database) as conn:
+        step_id, source_id = conn.execute(
+            "SELECT step_id,source_column_id FROM business_lineage_step WHERE source_column_id IS NOT NULL LIMIT 1"
+        ).fetchone()
+        conn.executescript("""
+            CREATE TABLE fpl_view_column_mapping (
+                mapping_id TEXT, par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER,
+                portal_view_name TEXT, par_column_id TEXT, fpl_source_table TEXT, fpl_source_column TEXT,
+                expression TEXT, mapping_kind TEXT, mapping_status TEXT, branch_index INTEGER, output_ordinal INTEGER
+            );
+            CREATE TABLE fpl_source_file_mapping (
+                par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER, portal_delivery_set TEXT
+            );
+        """)
+        conn.execute("INSERT INTO fpl_source_file_mapping VALUES ('TIP','TABLE_A',1,'TIP_AMS_EOD')")
+        conn.execute(
+            "INSERT INTO fpl_view_column_mapping VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("mapping", "TIP", "TABLE_A", 1, "VIEW", source_id, "FPL_TABLE", "fpl_column", "UPPER(fpl_column)", "EXPRESSION", "MATCHED", 1, 2),
+        )
+    response = TestClient(create_app(str(database))).get(f"/steps/{step_id}")
+    assert response.status_code == 200
+    assert response.json()["fpl_source_column_mappings"] == [{
+        "mapping_id": "mapping", "par_processing_unit": 1, "delivery_set": "TIP_AMS_EOD",
+        "portal_view_name": "VIEW", "fpl_source_table": "FPL_TABLE", "fpl_source_column": "fpl_column",
+        "expression": "UPPER(fpl_column)", "mapping_kind": "EXPRESSION", "mapping_status": "MATCHED",
+        "branch_index": 1, "output_ordinal": 2,
+        "par_source": "TIP", "par_table_name": "TABLE_A",
+    }]
 
 
 def _target(conn, object_name, column_name):

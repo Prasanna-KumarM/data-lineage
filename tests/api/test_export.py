@@ -38,7 +38,7 @@ def test_workbook_rows_match_the_summary(sp_clo_client):
     object_id = _target_id(sp_clo_client, "CM_PAR_LOAN_TRADES")
     summary = sp_clo_client.get(f"/targets/{object_id}/summary", params={"project": "SP_CLO"}).json()
     wb = _book(sp_clo_client.get(f"/targets/{object_id}/export.xlsx", params={"project": "SP_CLO"}))
-    assert wb.sheetnames == ["Summary", "Mappings", "Steps", "How to read"]
+    assert wb.sheetnames == ["Summary", "Mappings", "FPL details", "Steps", "How to read"]
 
     mappings = [[c.value for c in row] for row in wb["Mappings"].iter_rows(min_row=2)]
     assert [c.value for c in wb["Mappings"][1]] == [
@@ -57,7 +57,7 @@ def test_workbook_rows_match_the_summary(sp_clo_client):
     headers = [c.value for c in sheet[1]]
     assert headers == [
         "Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path",
-        "FPL Delivery set", "Source File Name",
+        "FPL Delivery set", "Source File Name", "FPL mappings",
         "Source Business Description",
     ]
     rows = [[c.value for c in row] for row in sheet.iter_rows(min_row=2)]
@@ -213,7 +213,49 @@ def test_fpl_feeds_are_shown_in_source_details_and_both_workbook_sheets(tmp_path
     assert [feed["delivery_set"] for feed in detail["fpl_source_feeds"]] == [f"CLO_{unit}_EOD" for unit in range(1, 5)]
     assert all(feed["match_status"] == "EXACT" for feed in detail["fpl_source_feeds"])
 
+    with sqlite3.connect(project_db) as conn:
+        conn.execute("""CREATE TABLE fpl_view_column_mapping (
+            mapping_id TEXT, par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER,
+            portal_view_name TEXT, par_column_id TEXT, fpl_source_table TEXT, fpl_source_column TEXT,
+            expression TEXT, mapping_kind TEXT, mapping_status TEXT, branch_index INTEGER, output_ordinal INTEGER
+        )""")
+        conn.executemany("INSERT INTO fpl_view_column_mapping VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+            (f"mapping-{unit}", "TIP", "CM_CLO_OFFER", unit, f"FPL_V_CLO_{unit}", detail["source"]["column_id"],
+             f"CLO_OFFER_{unit}", f"fpl_column_{unit}", "UPPER(value)" if unit == 2 else None,
+             "EXPRESSION" if unit == 2 else "DIRECT", "MATCHED", unit, 1)
+            for unit in range(1, 5)
+        ] + [
+            ("extra-branch", "TIP", "CM_CLO_OFFER", 2, "FPL_V_CLO_2", detail["source"]["column_id"],
+             "CLO_OFFER_2", "another_column", "=UPPER(value)", "EXPRESSION", "MATCHED", 8, 1),
+            ("unmatched", "OTHER", "CM_CLO_OFFER", 1, "VIEW", detail["source"]["column_id"],
+             "OTHER_TABLE", None, None, None, "UNRESOLVED", None, None),
+        ])
+
     book = _book(client.get(f"/targets/{object_id}/export.xlsx", params={"project": "SP_CLO"}))
+    sheet = book["FPL details"]
+    headers = [cell.value for cell in sheet[1]]
+    details = [dict(zip(headers, row)) for row in sheet.iter_rows(min_row=2, values_only=True)
+               if row[1] == "FDK_MT" and row[3] == source["column_name"]]
+    assert len(details) == 6
+    for unit in range(1, 5):
+        row = next(item for item in details if item["FPL column"] == f"fpl_column_{unit}")
+        assert row["FPL interface ID"] == f"CLO_{unit}_EOD"
+        assert row["FPL table"] == f"CLO_OFFER_{unit}"
+        assert row["FPL table version"] == "2"
+        assert row["FPL column"] == f"fpl_column_{unit}"
+        assert row["Input file pattern"] == f"CLO_{unit}_.*\\.txt"
+        assert row["Feed status"] == "EXACT"
+        assert row["Mapping status"] == "MATCHED"
+        assert row["Branch"] == unit
+    extra = next(item for item in details if item["FPL column"] == "another_column")
+    assert extra["FPL interface ID"] == "CLO_2_EOD"
+    assert extra["Expression"] == "=UPPER(value)"
+    expression_cell = next(row[-1] for row in sheet.iter_rows(min_row=2) if row[8].value == "another_column")
+    assert expression_cell.data_type == "s"
+    unmatched = next(item for item in details if item["Mapping status"] == "UNRESOLVED")
+    assert unmatched["FPL interface ID"] is None
+    assert unmatched["FPL table"] == "OTHER_TABLE"
+    assert unmatched["Input file pattern"] is None
     mappings = [row for row in book["Mappings"].iter_rows(min_row=2, values_only=True) if row[1] == "FDK_MT"]
     assert len(mappings) == 3
     expected_delivery_sets = [f"CLO_{unit}_EOD" for unit in range(1, 5)]
@@ -228,6 +270,26 @@ def test_fpl_feeds_are_shown_in_source_details_and_both_workbook_sheets(tmp_path
     assert summary_rows
     assert all(row[7].splitlines() == expected_delivery_sets for row in summary_rows)
     assert all(row[8].splitlines() == expected_source_files for row in summary_rows)
+    summary_sheet = book["Summary"]
+    summary_headers = [cell.value for cell in summary_sheet[1]]
+    mapping_index = summary_headers.index("FPL mappings")
+    mapped_row = next(row for row in summary_sheet.iter_rows(min_row=2)
+                      if row[1].value == "FDK_MT" and row[3].value == source["column_name"])
+    lines = mapped_row[mapping_index].value.splitlines()
+    assert lines == [
+        "CLO_OFFER_1_2.fpl_column_1 ( CLO_1_.*\\.txt )",
+        "CLO_OFFER_2_2.fpl_column_2 ( CLO_2_.*\\.txt )",
+        "CLO_OFFER_2_2.another_column ( CLO_2_.*\\.txt )",
+        "CLO_OFFER_3_2.fpl_column_3 ( CLO_3_.*\\.txt )",
+        "CLO_OFFER_4_2.fpl_column_4 ( CLO_4_.*\\.txt )",
+        "OTHER_TABLE_Not available.Not available ( Not available )",
+    ]
+    assert mapped_row[mapping_index].alignment.wrap_text
+    assert summary_sheet.row_dimensions[mapped_row[0].row].height >= 90
+    other_row = next(row for row in summary_sheet.iter_rows(min_row=2)
+                     if row[1].value == "FDK_MT" and row[3].value != source["column_name"])
+    assert "CLO_OFFER_1_2.Not available ( CLO_1_.*\\.txt )" in other_row[mapping_index].value
+    assert "fpl_column_1" not in other_row[mapping_index].value
 
 
 @pytest.mark.parametrize("enabled", [False, True])

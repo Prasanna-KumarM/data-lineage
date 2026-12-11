@@ -195,6 +195,7 @@ export function SummaryPage({ client, route, audience, onAudienceChange, onCatal
                 <DetailDrawer
                   client={bindProject(client, detailProject ?? project)}
                   stepId={detailStep}
+                  showFplColumnMappings
                   developer={developer}
                   onDeveloperChange={setDeveloper}
                   onClose={() => setDetailStep(null)}

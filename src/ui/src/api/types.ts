@@ -149,6 +149,9 @@ export interface Dependency {
 }
 
 export interface FPLSourceFeed {
+  par_source?: string | null
+  par_table_name?: string | null
+  fpl_interface_id?: string | null
   par_processing_unit: number
   delivery_set: string | null
   portal_view_name: string | null
@@ -156,6 +159,22 @@ export interface FPLSourceFeed {
   fpl_table_version: string | null
   source_file_name: string | null
   match_status: string
+}
+
+export interface FPLSourceColumnMapping {
+  par_source?: string | null
+  par_table_name?: string | null
+  mapping_id: string
+  par_processing_unit: number
+  delivery_set: string | null
+  portal_view_name: string
+  fpl_source_table: string | null
+  fpl_source_column: string | null
+  expression: string | null
+  mapping_kind: string | null
+  mapping_status: string
+  branch_index: number | null
+  output_ordinal: number | null
 }
 
 export interface StepDetail {
@@ -179,6 +198,7 @@ export interface StepDetail {
   step_ids: string[]
   contributors?: Contributor[]
   fpl_source_feeds?: FPLSourceFeed[]
+  fpl_source_column_mappings?: FPLSourceColumnMapping[]
 }
 
 export interface Contributor {

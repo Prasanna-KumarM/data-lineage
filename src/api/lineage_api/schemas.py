@@ -199,6 +199,25 @@ class FPLSourceFeedOut(BaseModel):
     fpl_table_version: Optional[str] = None
     source_file_name: Optional[str] = None
     match_status: str
+    par_source: Optional[str] = None
+    par_table_name: Optional[str] = None
+    fpl_interface_id: Optional[str] = None
+
+
+class FPLSourceColumnMappingOut(BaseModel):
+    mapping_id: str
+    par_processing_unit: int
+    delivery_set: Optional[str] = None
+    portal_view_name: str
+    fpl_source_table: Optional[str] = None
+    fpl_source_column: Optional[str] = None
+    expression: Optional[str] = None
+    mapping_kind: Optional[str] = None
+    mapping_status: str
+    branch_index: Optional[int] = None
+    output_ordinal: Optional[int] = None
+    par_source: Optional[str] = None
+    par_table_name: Optional[str] = None
 
 
 class StepDetailOut(RelationDetailOut):
@@ -208,6 +227,7 @@ class StepDetailOut(RelationDetailOut):
     hop_count: Optional[int] = None
     contributors: list[ContributorOut] = []
     fpl_source_feeds: list[FPLSourceFeedOut] = []
+    fpl_source_column_mappings: list[FPLSourceColumnMappingOut] = []
 
 
 class ErrorBody(BaseModel):

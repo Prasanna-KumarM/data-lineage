@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ApiError, type ApiClient } from '../api/client'
-import type { Endpoint, StepDetail } from '../api/types'
+import type { Endpoint, FPLSourceColumnMapping, FPLSourceFeed, StepDetail } from '../api/types'
 import { useAsync } from '../hooks/useAsync'
 import { ConfidenceBadge, RelationBadge } from './Badges'
 
@@ -10,6 +10,7 @@ interface Props {
   developer: boolean
   onDeveloperChange: (value: boolean) => void
   onClose: () => void
+  showFplColumnMappings?: boolean
 }
 
 const endpointText = (e: Endpoint) => `${e.object_name ?? '?'}.${e.column_name ?? '?'}`
@@ -23,7 +24,137 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-function Body({ detail, developer }: { detail: StepDetail; developer: boolean }) {
+function feedKey(value: { par_source?: string | null; par_table_name?: string | null; par_processing_unit: number }): string | null {
+  return value.par_source && value.par_table_name
+    ? JSON.stringify([value.par_source, value.par_table_name, value.par_processing_unit])
+    : null
+}
+
+function FPLFeeds({ feeds, mappings }: { feeds: FPLSourceFeed[]; mappings: FPLSourceColumnMapping[] }) {
+  const feedKeys = new Set(feeds.map(feedKey).filter((key) => key !== null))
+  const unmatched = mappings.filter((mapping) => {
+    const key = feedKey(mapping)
+    return key === null || !feedKeys.has(key)
+  })
+  return (
+    <section className="drawer-section" aria-label="FPL source feeds">
+      <h3>FPL source feeds</h3>
+      <ol className="fpl-feed-list">
+        {feeds.map((feed, index) => {
+          const key = feedKey(feed)
+          const columns = key === null ? [] : mappings.filter((mapping) => feedKey(mapping) === key)
+          return (
+            <li key={key ?? `feed-${index}`}>
+              <strong>{feed.delivery_set ?? `Processing unit ${feed.par_processing_unit}`}</strong>
+              <dl className="fpl-feed-facts">
+                <Row label="FPL table">{feed.fpl_table_name ?? 'Not available'}</Row>
+                <Row label="FPL table version">{feed.fpl_table_version ?? 'Not available'}</Row>
+                <Row label="FPL column">
+                  {columns.length ? columns.map((mapping) => (
+                    <span className="fpl-column-detail" key={mapping.mapping_id}>
+                      {mapping.fpl_source_column ?? 'Not available'}
+                      {' · '}{mapping.mapping_kind ? `${mapping.mapping_kind} · ` : ''}{mapping.mapping_status}
+                      {mapping.branch_index !== null && ` · Branch ${mapping.branch_index}`}
+                      {mapping.mapping_kind === 'EXPRESSION' && mapping.expression && (
+                        <span className="fpl-column-detail">Expression: {mapping.expression}</span>
+                      )}
+                    </span>
+                  )) : 'Not available'}
+                </Row>
+                <Row label="FPL interface ID">{feed.delivery_set ?? 'Not available'}</Row>
+                <Row label="Input file pattern">{feed.source_file_name ?? 'Not available'}</Row>
+                <Row label="Feed status">{feed.match_status}</Row>
+              </dl>
+            </li>
+          )
+        })}
+        {unmatched.map((mapping) => (
+          <li key={mapping.mapping_id}>
+            <strong>{mapping.delivery_set ?? `Processing unit ${mapping.par_processing_unit}`}</strong>
+            <dl className="fpl-feed-facts">
+              <Row label="FPL table">{mapping.fpl_source_table ?? 'Not available'}</Row>
+              <Row label="FPL table version">Not available</Row>
+              <Row label="FPL column">{mapping.fpl_source_column ?? 'Not available'}</Row>
+              <Row label="FPL interface ID">{mapping.delivery_set ?? 'Not available'}</Row>
+              <Row label="Input file pattern">Not available</Row>
+              <Row label="Mapping status">{mapping.mapping_kind ? `${mapping.mapping_kind} · ` : ''}{mapping.mapping_status}</Row>
+              {mapping.branch_index !== null && <Row label="Branch">{mapping.branch_index}</Row>}
+              {mapping.mapping_kind === 'EXPRESSION' && mapping.expression && <Row label="Expression">{mapping.expression}</Row>}
+            </dl>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function FPLMappingDetails({ mappings }: { mappings: FPLSourceColumnMapping[] }) {
+  if (!mappings.length) return <>Not available</>
+  return mappings.map((mapping) => (
+    <span className="fpl-column-detail" key={mapping.mapping_id}>
+      {mapping.fpl_source_column ?? 'Not available'}
+      <span className="fpl-table-meta">
+        {mapping.mapping_kind ? `${mapping.mapping_kind} · ` : ''}{mapping.mapping_status}
+        {mapping.branch_index !== null && ` · Branch ${mapping.branch_index}`}
+      </span>
+      {mapping.mapping_kind === 'EXPRESSION' && mapping.expression && (
+        <span className="fpl-table-meta">Expression: {mapping.expression}</span>
+      )}
+    </span>
+  ))
+}
+
+function FPLDetailsTable({ feeds, mappings }: { feeds: FPLSourceFeed[]; mappings: FPLSourceColumnMapping[] }) {
+  const feedKeys = new Set(feeds.map(feedKey).filter((key) => key !== null))
+  const unmatched = mappings.filter((mapping) => {
+    const key = feedKey(mapping)
+    return key === null || !feedKeys.has(key)
+  })
+  return (
+    <section className="drawer-section" aria-label="FPL details">
+      <h3>FPL details</h3>
+      <div className="fpl-table-wrap" role="region" aria-label="FPL details table" tabIndex={0}>
+        <table className="fpl-table">
+          <thead>
+            <tr>
+              <th scope="col">FPL interface ID</th>
+              <th scope="col">FPL table</th>
+              <th scope="col">Version</th>
+              <th scope="col">FPL column</th>
+              <th scope="col">Input file pattern</th>
+            </tr>
+          </thead>
+          <tbody>
+            {feeds.map((feed, index) => {
+              const key = feedKey(feed)
+              const columns = key === null ? [] : mappings.filter((mapping) => feedKey(mapping) === key)
+              return (
+                <tr key={key ?? `feed-${index}`}>
+                  <td>{feed.delivery_set ?? 'Not available'}</td>
+                  <td>{feed.fpl_table_name ?? 'Not available'}<span className="fpl-table-meta">Feed: {feed.match_status}</span></td>
+                  <td>{feed.fpl_table_version ?? 'Not available'}</td>
+                  <td><FPLMappingDetails mappings={columns} /></td>
+                  <td>{feed.source_file_name ?? 'Not available'}</td>
+                </tr>
+              )
+            })}
+            {unmatched.map((mapping) => (
+              <tr key={mapping.mapping_id}>
+                <td>{mapping.delivery_set ?? 'Not available'}<span className="fpl-table-meta">Processing unit {mapping.par_processing_unit}</span></td>
+                <td>{mapping.fpl_source_table ?? 'Not available'}</td>
+                <td>Not available</td>
+                <td><FPLMappingDetails mappings={[mapping]} /></td>
+                <td>Not available</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function Body({ detail, developer, showFplColumnMappings }: { detail: StepDetail; developer: boolean; showFplColumnMappings: boolean }) {
   const hasExpression = Boolean(detail.expression_id || detail.driving_expression || detail.result_expression)
   const reason = detail.confidence.reason ?? detail.confidence.reason_code
   // A merged path has several components; name them all, not just the representative one.
@@ -59,24 +190,10 @@ function Body({ detail, developer }: { detail: StepDetail; developer: boolean })
         </section>
       )}
 
-      {(detail.fpl_source_feeds?.length ?? 0) > 0 && (
-        <section className="drawer-section" aria-label="FPL source feeds">
-          <h3>FPL source feeds</h3>
-          <ol className="operands fpl-source-feeds">
-            {detail.fpl_source_feeds!.map((feed) => (
-              <li key={`${feed.delivery_set}-${feed.par_processing_unit}`}>
-                <strong>{feed.delivery_set ?? `Processing unit ${feed.par_processing_unit}`}</strong>
-                <span className="card-meta">
-                  {feed.fpl_table_name
-                    ? ` · ${feed.fpl_table_name}${feed.fpl_table_version ? ` v${feed.fpl_table_version}` : ''}`
-                    : ` · ${feed.portal_view_name ?? 'No matched FPL table'}`}
-                </span>
-                {feed.source_file_name && <code className="fpl-file-pattern">{feed.source_file_name}</code>}
-                <span className="badge muted">{feed.match_status}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+      {((detail.fpl_source_feeds?.length ?? 0) > 0 || (showFplColumnMappings && (detail.fpl_source_column_mappings?.length ?? 0) > 0)) && (
+        showFplColumnMappings
+          ? <FPLDetailsTable feeds={detail.fpl_source_feeds ?? []} mappings={detail.fpl_source_column_mappings ?? []} />
+          : <FPLFeeds feeds={detail.fpl_source_feeds ?? []} mappings={[]} />
       )}
 
       <section className="drawer-section" aria-label="Confidence">
@@ -174,7 +291,7 @@ function Body({ detail, developer }: { detail: StepDetail; developer: boolean })
 }
 
 /** Side drawer with the full detail of one mapping; it does not touch the navigation state. */
-export function DetailDrawer({ client, stepId, developer, onDeveloperChange, onClose }: Props) {
+export function DetailDrawer({ client, stepId, developer, onDeveloperChange, onClose, showFplColumnMappings = false }: Props) {
   const detail = useAsync<StepDetail>((signal) => client.stepDetail(stepId, signal), `detail:${stepId}`)
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -191,7 +308,7 @@ export function DetailDrawer({ client, stepId, developer, onDeveloperChange, onC
   }, [onClose])
 
   return (
-    <aside className="drawer" role="dialog" aria-modal="false" aria-labelledby="drawer-title">
+    <aside className={`drawer${showFplColumnMappings ? ' drawer-wide' : ''}`} role="dialog" aria-modal="false" aria-labelledby="drawer-title">
       <header className="drawer-head">
         <h2 id="drawer-title">Mapping details</h2>
         <button ref={closeRef} type="button" className="drawer-close" aria-label="Close details" onClick={onClose}>
@@ -212,7 +329,7 @@ export function DetailDrawer({ client, stepId, developer, onDeveloperChange, onC
             </button>
           </p>
         )}
-        {detail.status === 'success' && <Body detail={detail.data} developer={developer} />}
+        {detail.status === 'success' && <Body detail={detail.data} developer={developer} showFplColumnMappings={showFplColumnMappings} />}
       </div>
       <footer className="drawer-foot">
         <label>

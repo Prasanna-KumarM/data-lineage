@@ -15,7 +15,7 @@ from lineage_api.business_descriptions import column_descriptions
 from lineage_api.catalog import list_projects, list_target_columns, list_target_objects, search_target_objects
 from lineage_api.continuations import find_continuations
 from lineage_api.export import build_table_workbook
-from lineage_api.fpl_source_mapping import source_file_feeds
+from lineage_api.fpl_source_mapping import source_column_mappings, source_file_feeds
 from lineage_api.db import (
     ENV_DB_PATH,
     DatabaseNotConfigured,
@@ -162,15 +162,20 @@ def _export_source_metadata(request: Request, conn: sqlite3.Connection, project:
                         stack.callback(owner_conn.close)
                     except DatabaseUnavailable:
                         owner_conn = None
-            feeds, descriptions = {}, {}
+            feeds, descriptions, column_mappings = {}, {}, {}
             if owner_conn is not None:
                 feeds = _fpl_feeds(request, owner_conn, owner, {source["object_name"] for source in sources})
                 descriptions = column_descriptions(owner_conn, {source["column_id"] for source in sources if source.get("column_id")})
+                column_mappings = {
+                    column_id: source_column_mappings(owner_conn, column_id)
+                    for column_id in {source["column_id"] for source in sources if source.get("column_id")}
+                }
             else:
                 summary.setdefault("warnings", []).append(f"Source metadata for {owner} is unavailable.")
             for source in sources:
                 source["fpl_feeds"] = feeds.get(source["object_name"], [])
                 source["business_description"] = descriptions.get(source.get("column_id"), "")
+                source["fpl_column_mappings"] = column_mappings.get(source.get("column_id"), [])
 
 
 def _api_columns(conn: sqlite3.Connection, project: str, object_id: str) -> list[dict]:
@@ -540,6 +545,7 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
         source_table = detail["source"]["object_name"] or ""
         feeds = _fpl_feeds(request, conn, project, {source_table})
         detail["fpl_source_feeds"] = feeds.get(source_table, [])
+        detail["fpl_source_column_mappings"] = source_column_mappings(conn, detail["source"]["column_id"])
         return detail
 
     @app.get("/relations/{relation_id}", response_model=schemas.RelationDetailOut)

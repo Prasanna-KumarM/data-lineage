@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import App from '../../src/ui/src/App'
 import { createApiClient, type ApiClient } from '../../src/ui/src/api/client'
-import type { SummaryColumn, TableSummary } from '../../src/ui/src/api/types'
+import type { StepDetail, SummaryColumn, TableSummary } from '../../src/ui/src/api/types'
 import { describeReal, realClient } from './helpers'
 
 function show(client: ApiClient, hash: string) {
@@ -410,6 +410,70 @@ describe('summary page with a scripted client', () => {
     expect(within(list).getAllByRole('listitem').map(textOf)).toEqual([
       '2 hopsC ← ARRANGEMENTS.C ← SRC.S', '2 hopsC ← BALANCES.C ← SRC.S',
     ])
+  })
+
+  it('shows source-specific FPL columns and statuses in Summary Details', async () => {
+    const [source] = column({}).sources
+    const detail: StepDetail = {
+      step_id: 'step', path_id: 'path', lineage_level: 0, hop_count: 1, relation_id: 'relation', relation_type: 'EXPLICIT_INATTR',
+      source: { object_id: 'source', object_name: 'SRC', object_type: 'DataObject', column_id: 'source-column', column_name: 'S' },
+      target: { object_id: 'target', object_name: 'ORDERS', object_type: 'DataObject', column_id: 'target-column', column_name: 'C' },
+      component: { component_id: null, component_name: 'Mapping', component_type: null },
+      business_process: { business_process_id: null, business_process_name: 'Process' },
+      confidence: { confidence_class: 'Explicit', reason_code: null, reason: null },
+      traversal_path: null, expression_id: null, driving_expression: null, result_expression: null,
+      dependencies: [], persistence: null, step_ids: ['step'],
+      fpl_source_feeds: [
+        { par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD',
+          portal_view_name: 'VIEW', fpl_table_name: 'FPL_TABLE', fpl_table_version: '5', source_file_name: 'AM_.*\\.txt',
+          match_status: 'EXACT', fpl_interface_id: 'IFACE-1' },
+        { par_source: 'OTHER', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'OTHER_EOD',
+          portal_view_name: 'OTHER_VIEW', fpl_table_name: 'OTHER_TABLE', fpl_table_version: null, source_file_name: null,
+          match_status: 'UNMATCHED' },
+      ],
+      fpl_source_column_mappings: [
+        { mapping_id: 'one', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD', portal_view_name: 'VIEW',
+          fpl_source_table: 'FPL_TABLE', fpl_source_column: 'source_a', expression: 'source_a',
+          mapping_kind: 'DIRECT', mapping_status: 'MATCHED', branch_index: 1, output_ordinal: 1 },
+        { mapping_id: 'two', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD', portal_view_name: 'VIEW',
+          fpl_source_table: 'FPL_TABLE', fpl_source_column: 'source_b', expression: 'UPPER(source_b)',
+          mapping_kind: 'EXPRESSION', mapping_status: 'MATCHED', branch_index: 2, output_ordinal: 1 },
+        { mapping_id: 'three', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 2, delivery_set: null, portal_view_name: 'VIEW2',
+          fpl_source_table: null, fpl_source_column: null, expression: null,
+          mapping_kind: null, mapping_status: 'UNRESOLVED', branch_index: null, output_ordinal: null },
+      ],
+    }
+    const user = show({
+      ...client(),
+      tableSummary: async () => ({ ...summary, columns: [column({ sources: [{ ...source, leaf_step_id: 'step' }] })] }),
+      stepDetail: async () => detail,
+    }, '#/summary/A/o1')
+    await user.click(await screen.findByRole('button', { name: 'Details for SRC.S' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Mapping details' })
+    const feeds = await within(drawer).findByRole('region', { name: 'FPL details' })
+    expect(within(drawer).queryByRole('region', { name: 'FPL column mappings' })).toBeNull()
+    expect(within(drawer).queryByRole('region', { name: 'FPL source feeds' })).toBeNull()
+    const table = within(feeds).getByRole('table')
+    expect(within(table).getAllByRole('columnheader').map(textOf)).toEqual([
+      'FPL interface ID', 'FPL table', 'Version', 'FPL column', 'Input file pattern',
+    ])
+    const entries = within(table).getAllByRole('row').slice(1)
+    expect(entries).toHaveLength(3)
+    expect(entries[0].textContent).toContain('TIP_AMS_EOD')
+    expect(entries[0].textContent).toContain('FPL_TABLE')
+    expect(entries[0].textContent).not.toContain('IFACE-1')
+    expect(entries[0].textContent).toContain('AM_.*\\.txt')
+    expect(entries[0].textContent).toContain('source_a')
+    expect(entries[0].textContent).toContain('DIRECT')
+    expect(entries[0].textContent).toContain('source_b')
+    expect(entries[0].textContent).toContain('Expression: UPPER(source_b)')
+    expect(entries[1].textContent).toContain('OTHER_EOD')
+    expect(entries[1].textContent).not.toContain('source_a')
+    expect(entries[1].textContent).not.toContain('source_b')
+    expect(entries[1].textContent).toContain('UNMATCHED')
+    expect(entries[2].textContent).toContain('Processing unit 2')
+    expect(entries[2].textContent).toContain('UNRESOLVED')
+    expect(entries[2].textContent).toContain('Not available')
   })
 
   it('marks lookup value and driver in the path, and can hide the driver side', async () => {

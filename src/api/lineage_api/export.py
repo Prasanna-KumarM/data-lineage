@@ -11,6 +11,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from lineage_api.business_descriptions import column_descriptions
+from lineage_api.fpl_source_mapping import source_column_mappings
 
 _HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 _TARGET_FILL = PatternFill("solid", fgColor="DBEAFE")
@@ -110,8 +111,53 @@ def _fpl_feed_columns(feeds: list[dict[str, Any]]) -> tuple[str, str]:
     return "\n".join(delivery_sets), "\n".join(source_files)
 
 
+def _fpl_pairs(
+    feeds: list[dict[str, Any]], mappings: list[dict[str, Any]],
+) -> list[tuple[dict[str, Any] | None, dict[str, Any] | None]]:
+    def key(item: dict[str, Any]) -> tuple | None:
+        if not item.get("par_source") or not item.get("par_table_name"):
+            return None
+        return (item["par_source"], item["par_table_name"], item["par_processing_unit"])
+
+    feed_keys = {key(feed) for feed in feeds} - {None}
+    pairs = []
+    for feed in feeds:
+        feed_key = key(feed)
+        matched = [mapping for mapping in mappings if feed_key is not None and key(mapping) == feed_key]
+        pairs.extend((feed, mapping) for mapping in (matched or [None]))
+    pairs.extend((None, mapping) for mapping in mappings if key(mapping) is None or key(mapping) not in feed_keys)
+    return pairs
+
+
+def _source_fpl_mappings(
+    conn: sqlite3.Connection, project: str, source: dict[str, Any], cache: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    if "fpl_column_mappings" in source:
+        return source["fpl_column_mappings"]
+    column_id = source.get("column_id")
+    if not column_id or (source.get("project") and source["project"] != project):
+        return []
+    if column_id not in cache:
+        cache[column_id] = source_column_mappings(conn, column_id)
+    return cache[column_id]
+
+
+def _fpl_summary(feeds: list[dict[str, Any]], mappings: list[dict[str, Any]]) -> str:
+    lines = []
+    for feed, mapping in _fpl_pairs(feeds, mappings):
+        feed = feed or {}
+        mapping = mapping or {}
+        table = (feed.get("fpl_table_name") if feed else mapping.get("fpl_source_table")) or "Not available"
+        version = feed.get("fpl_table_version")
+        version = version if version is not None and version != "" else "Not available"
+        column = mapping.get("fpl_source_column") or "Not available"
+        filename = feed.get("source_file_name") or "Not available"
+        lines.append(f"{table}_{version}.{column} ( {filename} )")
+    return "\n".join(lines)
+
+
 def _summary_sheet(
-    wb: Workbook, object_name: str, columns: list[dict[str, Any]],
+    wb: Workbook, conn: sqlite3.Connection, project: str, object_name: str, columns: list[dict[str, Any]],
     show_lookup_drivers: bool, fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
     descriptions: dict[str, str], stitched: bool = False,
 ) -> None:
@@ -120,16 +166,17 @@ def _summary_sheet(
     sheet.title = "Summary"
     headers = [
         "Target object", "Target column", "Source object", "Source column", "Expression", "Result", "Path",
-        "FPL Delivery set", "Source File Name",
+        "FPL Delivery set", "Source File Name", "FPL mappings",
         "Source Business Description",
     ]
     sheet.append([*headers, "Source project"] if stitched else headers)
+    mappings_by_column: dict[str, list[dict[str, Any]]] = {}
     for column in columns:
         sources = column["paths"] or [None]
         for source in sources:
             if source is None:
                 row = [
-                    object_name, column["column_name"], "No lineage", "", "", "", "", "", "",
+                    object_name, column["column_name"], "No lineage", "", "", "", "", "", "", "",
                     "",
                 ]
             else:
@@ -141,7 +188,9 @@ def _summary_sheet(
                         f"{object_name}.{column['column_name']}", source["route"],
                         show_lookup_drivers=show_lookup_drivers if stitched else True,
                     )
-                delivery_sets, source_files = _fpl_feed_columns(source.get("fpl_feeds", fpl_feeds_by_table.get(source["object_name"], [])))
+                feeds = source.get("fpl_feeds", fpl_feeds_by_table.get(source["object_name"], []))
+                delivery_sets, source_files = _fpl_feed_columns(feeds)
+                mappings = _source_fpl_mappings(conn, project, source, mappings_by_column)
                 row = [
                     object_name,
                     column["column_name"],
@@ -152,16 +201,19 @@ def _summary_sheet(
                     path,
                     delivery_sets,
                     source_files,
+                    _fpl_summary(feeds, mappings),
                     source.get("business_description", descriptions.get(source.get("column_id"), "")),
                 ]
             sheet.append([*row, source.get("project", "") if source else ""] if stitched else row)
             r = sheet.max_row
+            if sheet.cell(row=r, column=10).data_type == "f":
+                sheet.cell(row=r, column=10).data_type = "s"
             sheet.cell(row=r, column=1).fill = _TARGET_FILL
             sheet.cell(row=r, column=2).fill = _TARGET_FILL
             sheet.cell(row=r, column=3).fill = _SOURCE_FILL
             sheet.cell(row=r, column=4).fill = _SOURCE_FILL
-    widths = [26, 24, 30, 26, 40, 40, 90, 30, 80, 60]
-    _style_sheet(sheet, [*widths, 18] if stitched else widths, description_columns=(8, 9, 10))
+    widths = [26, 24, 30, 26, 40, 40, 90, 30, 80, 90, 60]
+    _style_sheet(sheet, [*widths, 18] if stitched else widths, description_columns=(8, 9, 10, 11))
 
 
 def _mappings_sheet(
@@ -193,6 +245,47 @@ def _mappings_sheet(
                 ) if stitched else values)
     widths = [30, 26, 30, 26, 30, 80, 60]
     _style_sheet(sheet, [*widths, 18, 40, 40] if stitched else widths, description_columns=(5, 6, 7))
+
+
+def _fpl_details_sheet(
+    wb: Workbook, conn: sqlite3.Connection, project: str, object_name: str, columns: list[dict[str, Any]],
+    fpl_feeds_by_table: dict[str, list[dict[str, Any]]],
+) -> None:
+    sheet = wb.create_sheet("FPL details")
+    sheet.append([
+        "Target object", "Target column", "Source object", "Source column", "Source project",
+        "FPL interface ID", "FPL table", "FPL table version", "FPL column", "Input file pattern",
+        "Feed status", "Mapping kind", "Mapping status", "Branch", "Expression",
+    ])
+    seen: set[tuple[str, ...]] = set()
+    mappings_by_column: dict[str, list[dict[str, Any]]] = {}
+    for column in columns:
+        for source in column["sources"]:
+            identity = (
+                column["column_name"], source.get("project") or project, source.get("column_id") or "",
+                source["object_name"], source["column_name"],
+            )
+            if identity in seen:
+                continue
+            seen.add(identity)
+            feeds = source.get("fpl_feeds", fpl_feeds_by_table.get(source["object_name"], []))
+            mappings = _source_fpl_mappings(conn, project, source, mappings_by_column)
+            for feed, mapping in _fpl_pairs(feeds, mappings):
+                feed = feed or {}
+                mapping = mapping or {}
+                sheet.append([
+                    object_name, column["column_name"], source["object_name"], source["column_name"], identity[1],
+                    feed.get("delivery_set") if feed else mapping.get("delivery_set"),
+                    feed.get("fpl_table_name") if feed else mapping.get("fpl_source_table"),
+                    feed.get("fpl_table_version"), mapping.get("fpl_source_column"), feed.get("source_file_name"),
+                    feed.get("match_status"), mapping.get("mapping_kind"), mapping.get("mapping_status"),
+                    mapping.get("branch_index"), mapping.get("expression"),
+                ])
+                for cell in sheet[sheet.max_row]:
+                    if cell.data_type == "f":
+                        cell.data_type = "s"
+    _style_sheet(sheet, [26, 24, 30, 26, 20, 24, 28, 16, 28, 60, 16, 18, 18, 10, 50], description_columns=(10, 15))
+    sheet.auto_filter.ref = sheet.dimensions
 
 
 def _steps_sheet(wb: Workbook, object_name: str, columns: list[dict[str, Any]], stitched: bool = False) -> None:
@@ -250,6 +343,7 @@ _GLOSSARY = [
     ("EXPR", "The driving expression: the condition that decides whether the mapping applies."),
     ("OUTPUT", "The result expression: how the value is computed."),
     ("Source Business Description", "The MATCHED data-model description of the ultimate source column, matched by canonical column ID. Blank when unavailable."),
+    ("FPL mappings", "Each line combines the FPL table, version, column and input file pattern for a source feed. Mapping statuses and expressions are on the FPL details sheet."),
     ("Traversal path", "The stored objects and references a lookup goes through. Shown only for Lookup mappings; blank for other mapping kinds or when no lookup traversal was recorded."),
     ("Business process", "The process that wrote the mapping. Zone-wise feeds of one table appear as one Business Process per zone."),
 ]
@@ -264,6 +358,7 @@ def _legend_sheet(wb: Workbook, conn: sqlite3.Connection, project: str, summary:
         ("", ""),
         ("Summary sheet", "One row per lineage path from a target column to an ultimate source."),
         ("Mappings sheet", "Distinct target column / ultimate source pairs, with FPL feed details and business descriptions."),
+        ("FPL details sheet", "One row per FPL feed and mapped column branch for each target and ultimate source; interface ID is the delivery set."),
         ("Steps sheet", "One row per hop of each lineage path. 'From' is the column being read; 'To' is what it feeds."),
         ("", ""),
         ("Glossary", ""),
@@ -303,8 +398,9 @@ def build_table_workbook(
                 column_ids.add(source["column_id"])
     descriptions = column_descriptions(conn, column_ids)
     stitched = bool(summary.get("stitching_enabled"))
-    _summary_sheet(wb, object_name, summary["columns"], show_lookup_drivers, feeds_by_table, descriptions, stitched)
+    _summary_sheet(wb, conn, project, object_name, summary["columns"], show_lookup_drivers, feeds_by_table, descriptions, stitched)
     _mappings_sheet(wb, object_name, summary["columns"], feeds_by_table, descriptions, stitched)
+    _fpl_details_sheet(wb, conn, project, object_name, summary["columns"], feeds_by_table)
     _steps_sheet(wb, object_name, summary["columns"], stitched)
     _legend_sheet(wb, conn, project, summary)
     buffer = io.BytesIO()
