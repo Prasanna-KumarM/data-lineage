@@ -1,3 +1,180 @@
+CREATE TABLE fpl_loader_mapping (
+    fpl_loader_mapping_id INTEGER PRIMARY KEY,
+    par_source TEXT NOT NULL,
+    par_table_name TEXT NOT NULL,
+    par_processing_unit INTEGER NOT NULL,
+
+    portal_delivery_set TEXT,
+    portal_view_name TEXT,
+    match_status TEXT NOT NULL CHECK (
+        match_status IN (
+            'EXACT', 'ALIASED', 'TRUNCATED', 'UNMATCHED', 'AMBIGUOUS',
+            'VIEW_NOT_FOUND', 'UNSUPPORTED_VIEW', 'MULTI_SOURCE'
+        )
+    ),
+    UNIQUE (par_source, par_table_name, par_processing_unit)
+);
+
+CREATE TABLE fpl_source_file_mapping (
+    fpl_source_mapping_id INTEGER PRIMARY KEY,
+    fpl_loader_mapping_id INTEGER NOT NULL,
+    branch_index INTEGER NOT NULL CHECK (branch_index > 0),
+    fpl_source_reference TEXT,
+    fpl_table_name TEXT,
+    fpl_table_version TEXT,
+    workbook_system_in TEXT,
+    workbook_delivery_set_in TEXT,
+    workbook_table_in TEXT,
+    workbook_system_out TEXT,
+    workbook_delivery_set_out TEXT,
+    matched_table_out TEXT,
+    alias_used TEXT,
+    source_file_name TEXT,
+    source_system TEXT,
+    match_status TEXT NOT NULL CHECK (
+        match_status IN (
+            'EXACT',
+            'ALIASED',
+            'TRUNCATED',
+            'UNMATCHED',
+            'AMBIGUOUS',
+            'VIEW_NOT_FOUND',
+            'UNSUPPORTED_VIEW'
+        )
+    ),
+    workbook_row_numbers_json TEXT NOT NULL DEFAULT '[]',
+
+    UNIQUE (fpl_loader_mapping_id, branch_index),
+    UNIQUE (fpl_source_mapping_id, fpl_loader_mapping_id),
+    FOREIGN KEY (fpl_loader_mapping_id)
+        REFERENCES fpl_loader_mapping (fpl_loader_mapping_id)
+);
+
+
+CREATE TABLE fpl_view_column_mapping (
+    mapping_id TEXT PRIMARY KEY,
+    fpl_loader_mapping_id INTEGER NOT NULL,
+    fpl_source_mapping_id INTEGER,
+    view_name TEXT,
+    output_ordinal INTEGER,
+    view_output_column TEXT,
+    par_column_id TEXT NOT NULL,
+    par_column_name TEXT NOT NULL,
+    fpl_source_column TEXT,
+    expression TEXT,
+    edf_mapping_component TEXT,
+    edf_project TEXT,
+    edf_name TEXT,
+    edf_row_format_id TEXT,
+    edf_row_format_path TEXT,
+    edf_column_info_id TEXT,
+    edf_resolution_method TEXT CHECK (
+        edf_resolution_method IN ('ID', 'PATH')
+    ),
+    mapping_kind TEXT CHECK (
+        mapping_kind IN (
+            'DIRECT',
+            'EXPRESSION',
+            'NO_SOURCE',
+            'PAR_METADATA'
+        )
+    ),
+    mapping_status TEXT NOT NULL CHECK (
+        mapping_status IN (
+            'MATCHED',
+            'NO_SOURCE',
+            'PAR_GENERATED',
+            'UNRESOLVED'
+        )
+    ),
+    FOREIGN KEY (par_column_id)
+        REFERENCES canonical_column (column_id),
+    FOREIGN KEY (fpl_loader_mapping_id)
+        REFERENCES fpl_loader_mapping (fpl_loader_mapping_id),
+    FOREIGN KEY (fpl_source_mapping_id, fpl_loader_mapping_id)
+        REFERENCES fpl_source_file_mapping (fpl_source_mapping_id, fpl_loader_mapping_id),
+    CHECK (
+        (output_ordinal IS NULL AND fpl_source_mapping_id IS NULL)
+        OR (output_ordinal IS NOT NULL AND fpl_source_mapping_id IS NOT NULL)
+    ),
+    CHECK (
+        (mapping_status = 'MATCHED'
+            AND mapping_kind IN ('DIRECT', 'EXPRESSION')
+            AND fpl_source_column IS NOT NULL)
+        OR
+        (mapping_status = 'NO_SOURCE'
+            AND mapping_kind = 'NO_SOURCE'
+            AND fpl_source_column IS NULL)
+        OR
+        (mapping_status = 'PAR_GENERATED'
+            AND mapping_kind = 'PAR_METADATA'
+            AND fpl_source_column IS NULL)
+        OR
+        (mapping_status = 'UNRESOLVED'
+            AND mapping_kind IS NULL
+            AND view_output_column IS NULL
+            AND fpl_source_column IS NULL)
+    )
+);
+
+CREATE INDEX idx_data_model_column_mapping_status
+    ON data_model_column_mapping (mapping_status);
+
+CREATE INDEX idx_par_target_file_mapping_target
+    ON par_target_file_mapping (
+        target_table_owner,
+        target_table_name
+    );
+
+CREATE INDEX idx_fpl_view_column_mapping_par_column
+    ON fpl_view_column_mapping (
+        par_column_id,
+        fpl_loader_mapping_id
+    );
+
+CREATE INDEX idx_fpl_source_file_mapping_par_table
+    ON fpl_loader_mapping (
+        par_table_name,
+        par_source
+    );
+
+CREATE INDEX idx_fpl_source_file_mapping_delivery_set
+    ON fpl_loader_mapping (
+        portal_delivery_set,
+        par_table_name
+    );
+
+
+--- fpl_loader_mapping
+
+"fpl_loader_mapping_id","par_source","par_table_name","par_processing_unit","portal_delivery_set","portal_view_name","match_status"
+1,TIP,AR_TIP_ACCOUNTING_EVENTS,1,TIP_AMS_EOD,FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,MULTI_SOURCE
+2,TIP,AR_TIP_ACCOUNTING_EVENTS,2,TIP_SNG_EOD,FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,MULTI_SOURCE
+3,TIP,AR_TIP_ACCOUNTING_EVENTS,3,TIP_NYC_EOD,FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,MULTI_SOURCE
+4,TIP,AR_TIP_ACCOUNTING_EVENTS,4,TIP_CEE_EOD,FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,MULTI_SOURCE
+5,TIP,CM_TIP_CHARGES,1,TIP_AMS_EOD,FPL_V_CM_TIP_AMS_CHARGES,EXACT
+6,TIP,CM_TIP_CHARGES,2,TIP_SNG_EOD,FPL_V_CM_TIP_SNG_CHARGES,EXACT
+7,TIP,CM_TIP_CHARGES,3,TIP_NYC_EOD,FPL_V_CM_TIP_NYC_CHARGES,EXACT
+8,TIP,CM_TIP_CHARGES,4,TIP_CEE_EOD,FPL_V_CM_TIP_CEE_CHARGES,EXACT
+9,TIP,CM_TIP_FINANCING,1,TIP_AMS_EOD,FPL_V_CM_TIP_AMS_FINANCING,EXACT
+10,TIP,CM_TIP_FINANCING,2,TIP_SNG_EOD,FPL_V_CM_TIP_SNG_FINANCING,EXACT
+11,TIP,CM_TIP_FINANCING,3,TIP_NYC_EOD,FPL_V_CM_TIP_NYC_FINANCING,EXACT
+12,TIP,CM_TIP_FINANCING,4,TIP_CEE_EOD,FPL_V_CM_TIP_CEE_FINANCING,EXACT
+13,TIP,CM_TIP_MASTER,1,TIP_AMS_EOD,FPL_V_CM_TIP_AMS_MASTER,EXACT
+14,TIP,CM_TIP_MASTER,2,TIP_SNG_EOD,FPL_V_CM_TIP_SNG_MASTER,EXACT
+15,TIP,CM_TIP_MASTER,3,TIP_NYC_EOD,FPL_V_CM_TIP_NYC_MASTER,EXACT
+16,TIP,CM_TIP_MASTER,4,TIP_CEE_EOD,FPL_V_CM_TIP_CEE_MASTER,EXACT
+17,TIP,CM_TIP_MASTER_EVENT,1,TIP_AMS_EOD,FPL_V_CM_TIP_AMS_MASTER_EVENT,EXACT
+18,TIP,CM_TIP_MASTER_EVENT,2,TIP_SNG_EOD,FPL_V_CM_TIP_SNG_MASTER_EVENT,EXACT
+19,TIP,CM_TIP_MASTER_EVENT,3,TIP_NYC_EOD,FPL_V_CM_TIP_NYC_MASTER_EVENT,EXACT
+20,TIP,CM_TIP_MASTER_EVENT,4,TIP_CEE_EOD,FPL_V_CM_TIP_CEE_MASTER_EVENT,EXACT
+21,TIP,CM_TIP_TRANSIT,1,TIP_AMS_EOD,FPL_V_CM_TIP_AMS_TRANSIT,EXACT
+22,TIP,CM_TIP_TRANSIT,2,TIP_SNG_EOD,FPL_V_CM_TIP_SNG_TRANSIT,EXACT
+23,TIP,CM_TIP_TRANSIT,3,TIP_NYC_EOD,FPL_V_CM_TIP_NYC_TRANSIT,EXACT
+24,TIP,CM_TIP_TRANSIT,4,TIP_CEE_EOD,FPL_V_CM_TIP_CEE_TRANSIT,EXACT
+
+--fpl_source_file_mapping
+
 "fpl_source_mapping_id","fpl_loader_mapping_id","branch_index","fpl_source_reference","fpl_table_name","fpl_table_version","workbook_system_in","workbook_delivery_set_in","workbook_table_in","workbook_system_out","workbook_delivery_set_out","matched_table_out","alias_used","source_file_name","source_system","match_status","workbook_row_numbers_json"
 1,1,1,fpl_par_user.tip_ams_account_events_4@fpl_par,TIP_AMS_ACCOUNT_EVENTS,"4",TIP,TIP_AMS_EOD,TIP_AMS_ACCOUNT_EVENTS,PAR,TIP_AMS_EOD,TIP_AMS_ACCOUNT_EVENTS,,AM_GPC_CF_([0-9]{8})_([0-9]{14})\.txt,TI Plus connecting trading,EXACT,[2955]
 2,1,2,fpl_par_user.tip_ams_accr_amort_evt_1@fpl_par,TIP_AMS_ACCR_AMORT_EVT,"1",TIP,TIP_AMS_EOD,TIP_AMS_ACCR_AMORT_EVT,PAR,TIP_AMS_EOD,TIP_AMS_ACCR_AMORT_EVT,,AM_GPC_AI_([0-9]{8})_([0-9]{14})\.txt,TI Plus connecting trading,EXACT,[2957]
@@ -37,7 +214,7 @@
 36,24,1,tip_cee_transit_account_1@fpl_par,TIP_CEE_TRANSIT_ACCOUNT,"1",TIP,TIP_CEE_EOD,TIP_CEE_TRANSIT_ACCOUNT,PAR,TIP_CEE_EOD,TIP_CEE_TRANSIT_ACCOUNT,,CEE_GPC_YS_([0-9]{8})_([0-9]{14})\.txt,TI Plus connecting trading,EXACT,[2990]
 
 
-
+--fpl_view_column_mapping
 "mapping_id","fpl_loader_mapping_id","fpl_source_mapping_id","view_name","output_ordinal","view_output_column","par_column_id","par_column_name","fpl_source_column","expression","edf_mapping_component","edf_project","edf_name","edf_row_format_id","edf_row_format_path","edf_column_info_id","edf_resolution_method","mapping_kind","mapping_status"
 FPLCOL_009ba62a3d205cf7d6d1986ab51cdd46b8d2b9f09e20659d9cd566019228213f,13,25,PAR_OWNER.FPL_V_CM_TIP_AMS_MASTER,29,OUTSTANDING_AMOUNT_CCY,COL_c0015d5f595d9b378075e91443c1c79f77f7ef26d039c378d7f94427b142be03,OUTSTANDING_AMOUNT_CCY,outstanding_amount_ccy,outstanding_amount_ccy,CM_TIP_MASTER,SP_TFS_TIP,CM_TIP_MASTER,f7236f2c-f41c-4d69-970c-a667bcfed598,/CM_TIP_MASTER,"0fbb8693-ea7a-4de7-9152-52b4711d2764",PATH,DIRECT,MATCHED
 FPLCOL_035779d3a6c87555b5fb03977242e35de106a0b3aabccfc06c6ae8bb4fa73857,16,28,PAR_OWNER.FPL_V_CM_TIP_CEE_MASTER,27,RESIDUAL_AMOUNT_CCY,COL_ed9cf8f595697ed4baecfbfdc67a73d38eef886a592677e8afa4e0b523db93b0,RESIDUAL_AMOUNT_CCY,residual_amount_ccy,residual_amount_ccy,CM_TIP_MASTER,SP_TFS_TIP,CM_TIP_MASTER,f7236f2c-f41c-4d69-970c-a667bcfed598,/CM_TIP_MASTER,"41eba522-a105-4ccf-b671-f64923ea6c11",PATH,DIRECT,MATCHED
