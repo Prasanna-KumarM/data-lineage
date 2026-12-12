@@ -506,3 +506,19 @@ FPLCOL_ffb6b8ab0756dfa2af31d15d7f7ac286bc73c4d94cb528ca695329e7ce7edf12,13,25,PA
 FPLCOL_ffee37e4bd56b6b2e0d098e38ebd53ebdfc5c6c38f74dd6ca12dd9d0aea9a647,15,27,PAR_OWNER.FPL_V_CM_TIP_NYC_MASTER,49,MARGIN_DEPOSIT_COLLATERAL_TYPE,COL_481262a88b17dac60bea32b908c4bdbcc4e1c17eb265c5fcb4eb127f011cda0c,MARGIN_DEPOSIT_COLLATERAL_TYPE,margin_deposit_collateral_type,margin_deposit_collateral_type,CM_TIP_MASTER,SP_TFS_TIP,CM_TIP_MASTER,f7236f2c-f41c-4d69-970c-a667bcfed598,/CM_TIP_MASTER,d5e67ec7-8288-4897-88e1-5b6bae15d74e,PATH,DIRECT,MATCHED
 
 
+SELECT c.*
+FROM canonical_column c
+WHERE c.column_id IN (
+    SELECT par_column_id FROM fpl_view_column_mapping
+);
+
+
+SELECT o.*
+FROM canonical_object o
+WHERE o.object_id IN (
+    SELECT c.object_id
+    FROM canonical_column c
+    WHERE c.column_id IN (
+        SELECT par_column_id FROM fpl_view_column_mapping
+    )
+);
