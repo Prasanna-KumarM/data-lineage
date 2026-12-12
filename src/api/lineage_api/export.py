@@ -115,6 +115,8 @@ def _fpl_pairs(
     feeds: list[dict[str, Any]], mappings: list[dict[str, Any]],
 ) -> list[tuple[dict[str, Any] | None, dict[str, Any] | None]]:
     def key(item: dict[str, Any]) -> tuple | None:
+        if item.get("fpl_loader_mapping_id") is not None:
+            return ("normalized", item["fpl_loader_mapping_id"], item.get("fpl_source_mapping_id"))
         if not item.get("par_source") or not item.get("par_table_name"):
             return None
         return (item["par_source"], item["par_table_name"], item["par_processing_unit"])
@@ -142,16 +144,33 @@ def _source_fpl_mappings(
     return cache[column_id]
 
 
+def _fpl_branch_details(
+    feed: dict[str, Any] | None, mapping: dict[str, Any] | None,
+) -> tuple[Any, Any, Any]:
+    feed = feed or {}
+    mapping = mapping or {}
+    mapped_table = mapping.get("fpl_table_name") or mapping.get("fpl_source_table")
+    feed_table = feed.get("fpl_table_name")
+    mapping_version = mapping.get("fpl_table_version")
+    same_table = not mapped_table or (
+        bool(feed_table) and feed_table.upper() == mapped_table.upper()
+        and (not mapping_version or feed.get("fpl_table_version") == mapping_version)
+    )
+    table = mapped_table or feed_table
+    version = mapping_version or (feed.get("fpl_table_version") if same_table else None)
+    filename = mapping.get("source_file_name") or (feed.get("source_file_name") if same_table else None)
+    return table, version, filename
+
+
 def _fpl_summary(feeds: list[dict[str, Any]], mappings: list[dict[str, Any]]) -> str:
     lines = []
     for feed, mapping in _fpl_pairs(feeds, mappings):
-        feed = feed or {}
+        table, version, filename = _fpl_branch_details(feed, mapping)
         mapping = mapping or {}
-        table = (feed.get("fpl_table_name") if feed else mapping.get("fpl_source_table")) or "Not available"
-        version = feed.get("fpl_table_version")
+        table = table or "Not available"
         version = version if version is not None and version != "" else "Not available"
         column = mapping.get("fpl_source_column") or "Not available"
-        filename = feed.get("source_file_name") or "Not available"
+        filename = filename or "Not available"
         lines.append(f"{table}_{version}.{column} ( {filename} )")
     return "\n".join(lines)
 
@@ -271,13 +290,13 @@ def _fpl_details_sheet(
             feeds = source.get("fpl_feeds", fpl_feeds_by_table.get(source["object_name"], []))
             mappings = _source_fpl_mappings(conn, project, source, mappings_by_column)
             for feed, mapping in _fpl_pairs(feeds, mappings):
+                table, version, filename = _fpl_branch_details(feed, mapping)
                 feed = feed or {}
                 mapping = mapping or {}
                 sheet.append([
                     object_name, column["column_name"], source["object_name"], source["column_name"], identity[1],
                     feed.get("delivery_set") if feed else mapping.get("delivery_set"),
-                    feed.get("fpl_table_name") if feed else mapping.get("fpl_source_table"),
-                    feed.get("fpl_table_version"), mapping.get("fpl_source_column"), feed.get("source_file_name"),
+                    table, version, mapping.get("fpl_source_column"), filename,
                     feed.get("match_status"), mapping.get("mapping_kind"), mapping.get("mapping_status"),
                     mapping.get("branch_index"), mapping.get("expression"),
                 ])

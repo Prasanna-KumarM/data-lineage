@@ -34,6 +34,101 @@ def _target_id(client, name):
     return next(t["object_id"] for t in targets if t["object_name"] == name)
 
 
+def test_normalized_tfs_feeds_in_details_and_workbook(tmp_path):
+    import shutil
+
+    original = ROOT / "outputs" / "SP_TFS_TIP" / "lineage.db"
+    if not original.is_file():
+        pytest.skip("SP_TFS_TIP lineage DB is not available")
+    database = tmp_path / "lineage.db"
+    shutil.copy(original, database)
+    with sqlite3.connect(database) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = [dict(row) for row in conn.execute("""
+            SELECT m.mapping_id,m.par_column_id,m.par_column_name,m.fpl_source_column,m.expression,
+                   m.mapping_kind,m.mapping_status,m.output_ordinal,f.*
+            FROM fpl_view_column_mapping m JOIN fpl_source_file_mapping f
+              ON f.par_source=m.par_source AND f.par_table_name=m.par_table_name
+              AND f.par_processing_unit=m.par_processing_unit
+            WHERE (m.par_table_name='CM_TIP_FINANCING' AND m.par_column_name='MASTER_REFERENCE_ID')
+               OR (m.par_table_name='CM_TIP_MASTER' AND m.par_column_name='BOOK_CODE')
+            ORDER BY m.par_table_name,f.par_processing_unit
+        """)]
+        if len(rows) != 8:
+            pytest.skip("The eight local TFS sample mappings are not available")
+        conn.executescript("""
+            DROP TABLE fpl_view_column_mapping;
+            DROP TABLE fpl_source_file_mapping;
+            CREATE TABLE fpl_loader_mapping (
+                fpl_loader_mapping_id INTEGER PRIMARY KEY, par_source TEXT, par_table_name TEXT,
+                par_processing_unit INTEGER, portal_delivery_set TEXT, portal_view_name TEXT, match_status TEXT
+            );
+            CREATE TABLE fpl_source_file_mapping (
+                fpl_source_mapping_id INTEGER PRIMARY KEY, fpl_loader_mapping_id INTEGER, branch_index INTEGER,
+                fpl_source_reference TEXT, fpl_table_name TEXT, fpl_table_version TEXT, source_file_name TEXT,
+                match_status TEXT
+            );
+            CREATE TABLE fpl_view_column_mapping (
+                mapping_id TEXT PRIMARY KEY, fpl_loader_mapping_id INTEGER, fpl_source_mapping_id INTEGER,
+                par_column_id TEXT, fpl_source_column TEXT, expression TEXT, mapping_kind TEXT,
+                mapping_status TEXT, output_ordinal INTEGER
+            );
+        """)
+        for index, row in enumerate(rows, start=1):
+            conn.execute("INSERT INTO fpl_loader_mapping VALUES (?,?,?,?,?,?,?)", (
+                index, row["par_source"], row["par_table_name"], row["par_processing_unit"],
+                row["portal_delivery_set"], row["portal_view_name"], row["match_status"],
+            ))
+            conn.execute("INSERT INTO fpl_source_file_mapping VALUES (?,?,?,?,?,?,?,?)", (
+                index, index, 1, row["fpl_source_reference"], row["fpl_table_name"],
+                row["fpl_table_version"], row["source_file_name"], row["match_status"],
+            ))
+            conn.execute("INSERT INTO fpl_view_column_mapping VALUES (?,?,?,?,?,?,?,?,?)", (
+                row["mapping_id"], index, index, row["par_column_id"], row["fpl_source_column"],
+                row["expression"], row["mapping_kind"], row["mapping_status"], row["output_ordinal"],
+            ))
+    client = TestClient(create_app(str(database)))
+    project = {"project": "SP_TFS_TIP"}
+    target = next(item for item in client.get("/targets", params=project).json()
+                  if item["object_name"] == "PAR_GFRS_TFS_TRADES")
+    object_id = target["object_id"]
+    summary = client.get(f"/targets/{object_id}/summary", params=project).json()
+    source_columns = {(item["object_name"], item["column_name"]): item
+                      for column in summary["columns"] for item in column["sources"]}
+    book_response = client.get(f"/targets/{object_id}/export.xlsx", params=project)
+    assert book_response.status_code == 200
+    book = load_workbook(io.BytesIO(book_response.content))
+    headers = [cell.value for cell in book["Summary"][1]]
+    for object_name, column_name in [("CM_TIP_FINANCING", "MASTER_REFERENCE_ID"), ("CM_TIP_MASTER", "BOOK_CODE")]:
+        source = source_columns[(object_name, column_name)]
+        detail_response = client.get(f"/steps/{source['leaf_step_id']}", params=project)
+        assert detail_response.status_code == 200
+        detail = detail_response.json()
+        expected = [row for row in rows if row["par_table_name"] == object_name]
+        assert len(detail["fpl_source_feeds"]) == len(detail["fpl_source_column_mappings"]) == 4
+        for mapping, original_row in zip(detail["fpl_source_column_mappings"], expected, strict=True):
+            assert (mapping["fpl_table_name"], mapping["fpl_table_version"], mapping["source_file_name"]) == (
+                original_row["fpl_table_name"], original_row["fpl_table_version"], original_row["source_file_name"],
+            )
+        summary_row = next(row for row in book["Summary"].iter_rows(min_row=2, values_only=True)
+                           if row[2:4] == (object_name, column_name))
+        lines = summary_row[headers.index("FPL mappings")].splitlines()
+        assert lines == [f"{row['fpl_table_name']}_{row['fpl_table_version']}.{row['fpl_source_column']} ( {row['source_file_name']} )"
+                         for row in expected]
+        detail_sheet = book["FPL details"]
+        detail_headers = [cell.value for cell in detail_sheet[1]]
+        detail_rows = [dict(zip(detail_headers, row)) for row in detail_sheet.iter_rows(min_row=2, values_only=True)
+                       if row[2:4] == (object_name, column_name)]
+        assert len(detail_rows) == 4
+        for result, original_row in zip(detail_rows, expected, strict=True):
+            assert (result["FPL interface ID"], result["FPL table"], result["FPL table version"],
+                    result["FPL column"], result["Input file pattern"], result["Feed status"]) == (
+                original_row["portal_delivery_set"], original_row["fpl_table_name"],
+                original_row["fpl_table_version"], original_row["fpl_source_column"],
+                original_row["source_file_name"], original_row["match_status"],
+            )
+
+
 def test_workbook_rows_match_the_summary(sp_clo_client):
     object_id = _target_id(sp_clo_client, "CM_PAR_LOAN_TRADES")
     summary = sp_clo_client.get(f"/targets/{object_id}/summary", params={"project": "SP_CLO"}).json()
@@ -226,7 +321,7 @@ def test_fpl_feeds_are_shown_in_source_details_and_both_workbook_sheets(tmp_path
             for unit in range(1, 5)
         ] + [
             ("extra-branch", "TIP", "CM_CLO_OFFER", 2, "FPL_V_CLO_2", detail["source"]["column_id"],
-             "CLO_OFFER_2", "another_column", "=UPPER(value)", "EXPRESSION", "MATCHED", 8, 1),
+             "owner.OTHER_BRANCH_2@db", "another_column", "=UPPER(value)", "EXPRESSION", "MATCHED", 8, 1),
             ("unmatched", "OTHER", "CM_CLO_OFFER", 1, "VIEW", detail["source"]["column_id"],
              "OTHER_TABLE", None, None, None, "UNRESOLVED", None, None),
         ])
@@ -249,6 +344,9 @@ def test_fpl_feeds_are_shown_in_source_details_and_both_workbook_sheets(tmp_path
         assert row["Branch"] == unit
     extra = next(item for item in details if item["FPL column"] == "another_column")
     assert extra["FPL interface ID"] == "CLO_2_EOD"
+    assert extra["FPL table"] == "OTHER_BRANCH"
+    assert extra["FPL table version"] == "2"
+    assert extra["Input file pattern"] is None
     assert extra["Expression"] == "=UPPER(value)"
     expression_cell = next(row[-1] for row in sheet.iter_rows(min_row=2) if row[8].value == "another_column")
     assert expression_cell.data_type == "s"
@@ -279,7 +377,7 @@ def test_fpl_feeds_are_shown_in_source_details_and_both_workbook_sheets(tmp_path
     assert lines == [
         "CLO_OFFER_1_2.fpl_column_1 ( CLO_1_.*\\.txt )",
         "CLO_OFFER_2_2.fpl_column_2 ( CLO_2_.*\\.txt )",
-        "CLO_OFFER_2_2.another_column ( CLO_2_.*\\.txt )",
+        "OTHER_BRANCH_2.another_column ( Not available )",
         "CLO_OFFER_3_2.fpl_column_3 ( CLO_3_.*\\.txt )",
         "CLO_OFFER_4_2.fpl_column_4 ( CLO_4_.*\\.txt )",
         "OTHER_TABLE_Not available.Not available ( Not available )",
@@ -290,6 +388,59 @@ def test_fpl_feeds_are_shown_in_source_details_and_both_workbook_sheets(tmp_path
                      if row[1].value == "FDK_MT" and row[3].value != source["column_name"])
     assert "CLO_OFFER_1_2.Not available ( CLO_1_.*\\.txt )" in other_row[mapping_index].value
     assert "fpl_column_1" not in other_row[mapping_index].value
+
+
+def test_fpl_multi_branch_export_preserves_zone_table_version_and_file():
+    from lineage_api.export import build_table_workbook
+    from lineage_api.fpl_source_mapping import source_file_feeds
+
+    with sqlite3.connect(":memory:") as conn:
+        conn.executescript("""
+            CREATE TABLE fpl_source_file_mapping (
+                par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER, portal_delivery_set TEXT,
+                portal_view_name TEXT, fpl_table_name TEXT, fpl_table_version TEXT, source_file_name TEXT,
+                match_status TEXT
+            );
+            CREATE TABLE fpl_view_column_mapping (
+                mapping_id TEXT, par_source TEXT, par_table_name TEXT, par_processing_unit INTEGER,
+                portal_view_name TEXT, par_column_id TEXT, fpl_source_table TEXT, fpl_source_column TEXT,
+                expression TEXT, mapping_kind TEXT, mapping_status TEXT, branch_index INTEGER, output_ordinal INTEGER
+            );
+        """)
+        for zone in range(1, 5):
+            conn.execute("INSERT INTO fpl_source_file_mapping VALUES (?,?,?,?,?,?,?,?,?)", (
+                "TIP", "SRC", zone, f"ZONE_{zone}", "VIEW", None, None, None, "UNSUPPORTED_VIEW",
+            ))
+            for branch in range(1, 5):
+                table = f"TIP_ZONE{zone}_SOURCE{branch}"
+                filename = f"zone{zone}_source{branch}.txt"
+                conn.execute("INSERT INTO fpl_source_file_mapping VALUES (?,?,?,?,?,?,?,?,?)", (
+                    "TIP", f"CATALOG_{zone}_{branch}", zone, f"ZONE_{zone}", "OTHER_VIEW",
+                    table, str(branch), filename, "EXACT",
+                ))
+                conn.execute("INSERT INTO fpl_view_column_mapping VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+                    f"mapping-{zone}-{branch}", "TIP", "SRC", zone, "VIEW", "source-column",
+                    f"owner.{table}_{branch}@db", "master_reference_id", "master_reference_id",
+                    "DIRECT", "MATCHED", branch, 1,
+                ))
+        source = {
+            "object_name": "SRC", "column_name": "MASTER_REF", "column_id": "source-column",
+            "condition": None, "result_expression": None, "route": [],
+            "fpl_feeds": source_file_feeds(conn, "SRC"),
+        }
+        summary = {"columns": [{"column_name": "TARGET_COL", "sources": [source], "paths": [source]}]}
+        book = load_workbook(io.BytesIO(build_table_workbook(conn, "TIP", "TARGET", summary)))
+    details = list(book["FPL details"].iter_rows(min_row=2, values_only=True))
+    assert len(details) == 16
+    lines = book["Summary"]["J2"].value.splitlines()
+    assert len(lines) == 16
+    for zone in range(1, 5):
+        for branch in range(1, 5):
+            table = f"TIP_ZONE{zone}_SOURCE{branch}"
+            filename = f"zone{zone}_source{branch}.txt"
+            row = next(row for row in details if row[6] == table)
+            assert row[5:11] == (f"ZONE_{zone}", table, str(branch), "master_reference_id", None, "UNSUPPORTED_VIEW")
+            assert f"{table}_{branch}.master_reference_id ( Not available )" in lines
 
 
 @pytest.mark.parametrize("enabled", [False, True])

@@ -202,6 +202,8 @@ class FPLSourceFeedOut(BaseModel):
     par_source: Optional[str] = None
     par_table_name: Optional[str] = None
     fpl_interface_id: Optional[str] = None
+    fpl_loader_mapping_id: Optional[int] = None
+    fpl_source_mapping_id: Optional[int] = None
 
 
 class FPLSourceColumnMappingOut(BaseModel):
@@ -211,6 +213,12 @@ class FPLSourceColumnMappingOut(BaseModel):
     portal_view_name: str
     fpl_source_table: Optional[str] = None
     fpl_source_column: Optional[str] = None
+    fpl_table_name: Optional[str] = None
+    fpl_table_version: Optional[str] = None
+    source_file_name: Optional[str] = None
+    feed_match_status: Optional[str] = None
+    fpl_loader_mapping_id: Optional[int] = None
+    fpl_source_mapping_id: Optional[int] = None
     expression: Optional[str] = None
     mapping_kind: Optional[str] = None
     mapping_status: str

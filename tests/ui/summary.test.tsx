@@ -412,7 +412,7 @@ describe('summary page with a scripted client', () => {
     ])
   })
 
-  it('shows source-specific FPL columns and statuses in Summary Details', async () => {
+  it.each([false, true])('shows source-specific FPL columns and statuses in Summary Details (normalized: %s)', async (normalized) => {
     const [source] = column({}).sources
     const detail: StepDetail = {
       step_id: 'step', path_id: 'path', lineage_level: 0, hop_count: 1, relation_id: 'relation', relation_type: 'EXPLICIT_INATTR',
@@ -425,23 +425,39 @@ describe('summary page with a scripted client', () => {
       dependencies: [], persistence: null, step_ids: ['step'],
       fpl_source_feeds: [
         { par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD',
-          portal_view_name: 'VIEW', fpl_table_name: 'FPL_TABLE', fpl_table_version: '5', source_file_name: 'AM_.*\\.txt',
-          match_status: 'EXACT', fpl_interface_id: 'IFACE-1' },
+          portal_view_name: 'VIEW', fpl_table_name: null, fpl_table_version: null, source_file_name: null,
+          match_status: 'UNSUPPORTED_VIEW', fpl_interface_id: 'IFACE-1' },
         { par_source: 'OTHER', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'OTHER_EOD',
           portal_view_name: 'OTHER_VIEW', fpl_table_name: 'OTHER_TABLE', fpl_table_version: null, source_file_name: null,
           match_status: 'UNMATCHED' },
       ],
       fpl_source_column_mappings: [
         { mapping_id: 'one', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD', portal_view_name: 'VIEW',
-          fpl_source_table: 'FPL_TABLE', fpl_source_column: 'source_a', expression: 'source_a',
+          fpl_source_table: 'schema.fpl_table_5@db', fpl_table_name: 'FPL_TABLE', fpl_table_version: '5', source_file_name: 'AM_.*\\.txt', fpl_source_column: 'source_a', expression: 'source_a',
           mapping_kind: 'DIRECT', mapping_status: 'MATCHED', branch_index: 1, output_ordinal: 1 },
         { mapping_id: 'two', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD', portal_view_name: 'VIEW',
-          fpl_source_table: 'FPL_TABLE', fpl_source_column: 'source_b', expression: 'UPPER(source_b)',
+          fpl_source_table: 'schema.other_branch_2@db', fpl_table_name: 'OTHER_BRANCH', fpl_table_version: '2', source_file_name: 'BRANCH_.*\\.txt', fpl_source_column: 'source_b', expression: 'UPPER(source_b)',
           mapping_kind: 'EXPRESSION', mapping_status: 'MATCHED', branch_index: 2, output_ordinal: 1 },
+        { mapping_id: 'four', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD', portal_view_name: 'VIEW',
+          fpl_source_table: 'schema.branch_three_1@db', fpl_table_name: 'BRANCH_THREE', fpl_table_version: '1', fpl_source_column: 'source_c', expression: 'source_c',
+          mapping_kind: 'DIRECT', mapping_status: 'MATCHED', branch_index: 3, output_ordinal: 1 },
+        { mapping_id: 'five', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 1, delivery_set: 'TIP_AMS_EOD', portal_view_name: 'VIEW',
+          fpl_source_table: 'schema.branch_four_4@db', fpl_table_name: 'BRANCH_FOUR', fpl_table_version: '4', fpl_source_column: 'source_d', expression: 'source_d',
+          mapping_kind: 'DIRECT', mapping_status: 'MATCHED', branch_index: 4, output_ordinal: 1 },
         { mapping_id: 'three', par_source: 'TIP', par_table_name: 'SRC', par_processing_unit: 2, delivery_set: null, portal_view_name: 'VIEW2',
           fpl_source_table: null, fpl_source_column: null, expression: null,
           mapping_kind: null, mapping_status: 'UNRESOLVED', branch_index: null, output_ordinal: null },
       ],
+    }
+    if (normalized) {
+      const [feed, other] = detail.fpl_source_feeds!
+      detail.fpl_source_feeds = [
+        ...[1, 2, 3, 4].map((sourceId) => ({ ...feed, fpl_loader_mapping_id: 9, fpl_source_mapping_id: sourceId })),
+        other,
+      ]
+      detail.fpl_source_column_mappings = detail.fpl_source_column_mappings!.map((mapping, index) => (
+        index < 4 ? { ...mapping, fpl_loader_mapping_id: 9, fpl_source_mapping_id: index + 1 } : mapping
+      ))
     }
     const user = show({
       ...client(),
@@ -458,22 +474,32 @@ describe('summary page with a scripted client', () => {
       'FPL interface ID', 'FPL table', 'Version', 'FPL column', 'Input file pattern',
     ])
     const entries = within(table).getAllByRole('row').slice(1)
-    expect(entries).toHaveLength(3)
+    expect(entries).toHaveLength(6)
     expect(entries[0].textContent).toContain('TIP_AMS_EOD')
     expect(entries[0].textContent).toContain('FPL_TABLE')
+    expect(entries[0].textContent).toContain('UNSUPPORTED_VIEW')
     expect(entries[0].textContent).not.toContain('IFACE-1')
     expect(entries[0].textContent).toContain('AM_.*\\.txt')
     expect(entries[0].textContent).toContain('source_a')
     expect(entries[0].textContent).toContain('DIRECT')
-    expect(entries[0].textContent).toContain('source_b')
-    expect(entries[0].textContent).toContain('Expression: UPPER(source_b)')
-    expect(entries[1].textContent).toContain('OTHER_EOD')
-    expect(entries[1].textContent).not.toContain('source_a')
-    expect(entries[1].textContent).not.toContain('source_b')
-    expect(entries[1].textContent).toContain('UNMATCHED')
-    expect(entries[2].textContent).toContain('Processing unit 2')
-    expect(entries[2].textContent).toContain('UNRESOLVED')
+    expect(entries[0].textContent).not.toContain('source_b')
+    expect(entries[1].textContent).toContain('OTHER_BRANCH')
+    expect(entries[1].textContent).toContain('source_b')
+    expect(entries[1].textContent).toContain('BRANCH_.*\\.txt')
+    expect(entries[1].textContent).not.toContain('AM_.*\\.txt')
+    expect(entries[1].textContent).toContain('Expression: UPPER(source_b)')
+    expect(entries[2].textContent).toContain('BRANCH_THREE')
     expect(entries[2].textContent).toContain('Not available')
+    expect(entries[2].textContent).not.toContain('AM_.*\\.txt')
+    expect(entries[3].textContent).toContain('BRANCH_FOUR')
+    expect(entries[3].textContent).toContain('source_d')
+    expect(entries[4].textContent).toContain('OTHER_EOD')
+    expect(entries[4].textContent).not.toContain('source_a')
+    expect(entries[4].textContent).not.toContain('source_b')
+    expect(entries[4].textContent).toContain('UNMATCHED')
+    expect(entries[5].textContent).toContain('Processing unit 2')
+    expect(entries[5].textContent).toContain('UNRESOLVED')
+    expect(entries[5].textContent).toContain('Not available')
   })
 
   it('marks lookup value and driver in the path, and can hide the driver side', async () => {

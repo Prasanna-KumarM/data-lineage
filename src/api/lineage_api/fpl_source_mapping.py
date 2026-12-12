@@ -1,6 +1,7 @@
 """Read optional FPL source-file mappings from the FPL lineage database."""
 from __future__ import annotations
 
+import re
 import sqlite3
 from typing import Any
 
@@ -16,6 +17,10 @@ _REQUIRED_COLUMNS = {
     "source_file_name",
     "match_status",
 }
+_FPL_REFERENCE = re.compile(
+    r"(?:[A-Za-z][A-Za-z0-9_$#]*\.)?([A-Za-z][A-Za-z0-9_$#]*?)"
+    r"(?:_([0-9]+))?(?:@[A-Za-z][A-Za-z0-9_$#]*(?:\.[A-Za-z][A-Za-z0-9_$#]*)*)?"
+)
 
 
 def source_file_feeds(conn: sqlite3.Connection, table_name: str) -> list[dict[str, Any]]:
@@ -26,6 +31,22 @@ def source_file_feeds(conn: sqlite3.Connection, table_name: str) -> list[dict[st
     if exists is None:
         return []
     columns = {row[1] for row in conn.execute(f"PRAGMA table_info({_TABLE})")}
+    if {"fpl_source_mapping_id", "fpl_loader_mapping_id"} <= columns:
+        rows = conn.execute(
+            """SELECT l.par_processing_unit,l.portal_delivery_set,l.portal_view_name,
+                      f.fpl_table_name,f.fpl_table_version,f.source_file_name,
+                      COALESCE(f.match_status,l.match_status),l.par_source,l.par_table_name,
+                      l.fpl_loader_mapping_id,f.fpl_source_mapping_id
+               FROM fpl_loader_mapping l
+               LEFT JOIN fpl_source_file_mapping f ON f.fpl_loader_mapping_id=l.fpl_loader_mapping_id
+               WHERE upper(l.par_table_name)=?
+               ORDER BY l.par_processing_unit,f.branch_index,f.fpl_source_mapping_id""",
+            (table_name.upper(),),
+        ).fetchall()
+        fields = ("par_processing_unit", "delivery_set", "portal_view_name", "fpl_table_name",
+                  "fpl_table_version", "source_file_name", "match_status", "par_source", "par_table_name",
+                  "fpl_loader_mapping_id", "fpl_source_mapping_id")
+        return [dict(zip(fields, row)) for row in rows]
     if not _REQUIRED_COLUMNS <= columns:
         return []
     interface_id = "fpl_interface_id" if "fpl_interface_id" in columns else "NULL"
@@ -61,6 +82,27 @@ def source_column_mappings(conn: sqlite3.Connection, column_id: str | None) -> l
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fpl_view_column_mapping'"
     ).fetchone() is None:
         return []
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(fpl_view_column_mapping)")}
+    if {"fpl_loader_mapping_id", "fpl_source_mapping_id"} <= columns:
+        rows = conn.execute(
+            """SELECT m.mapping_id,l.par_processing_unit,l.portal_delivery_set,l.portal_view_name,
+                      f.fpl_source_reference,m.fpl_source_column,m.expression,m.mapping_kind,m.mapping_status,
+                      f.branch_index,m.output_ordinal,l.par_source,l.par_table_name,
+                      f.fpl_table_name,f.fpl_table_version,f.source_file_name,f.match_status,
+                      m.fpl_loader_mapping_id,m.fpl_source_mapping_id
+               FROM fpl_view_column_mapping m
+               JOIN fpl_loader_mapping l ON l.fpl_loader_mapping_id=m.fpl_loader_mapping_id
+               LEFT JOIN fpl_source_file_mapping f ON f.fpl_source_mapping_id=m.fpl_source_mapping_id
+                   AND f.fpl_loader_mapping_id=m.fpl_loader_mapping_id
+               WHERE m.par_column_id=?
+               ORDER BY l.par_processing_unit,f.branch_index,m.output_ordinal,m.mapping_id""",
+            (column_id,),
+        ).fetchall()
+        fields = ("mapping_id", "par_processing_unit", "delivery_set", "portal_view_name", "fpl_source_table",
+                  "fpl_source_column", "expression", "mapping_kind", "mapping_status", "branch_index", "output_ordinal",
+                  "par_source", "par_table_name", "fpl_table_name", "fpl_table_version", "source_file_name",
+                  "feed_match_status", "fpl_loader_mapping_id", "fpl_source_mapping_id")
+        return [dict(zip(fields, row)) for row in rows]
     has_feeds = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fpl_source_file_mapping'"
     ).fetchone() is not None
@@ -84,4 +126,13 @@ def source_column_mappings(conn: sqlite3.Connection, column_id: str | None) -> l
         "mapping_status", "branch_index", "output_ordinal",
         "par_source", "par_table_name",
     )
-    return [dict(zip(fields, row)) for row in rows]
+    mappings = []
+    for row in rows:
+        mapping = dict(zip(fields, row))
+        reference = mapping["fpl_source_table"]
+        match = _FPL_REFERENCE.fullmatch(reference) if reference and ("." in reference or "@" in reference) else None
+        mapping["fpl_table_name"] = match.group(1).upper() if match else None
+        mapping["fpl_table_version"] = match.group(2) if match else None
+        mapping["source_file_name"] = None
+        mappings.append(mapping)
+    return mappings

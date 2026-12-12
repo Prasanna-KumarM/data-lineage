@@ -149,6 +149,8 @@ export interface Dependency {
 }
 
 export interface FPLSourceFeed {
+  fpl_loader_mapping_id?: number | null
+  fpl_source_mapping_id?: number | null
   par_source?: string | null
   par_table_name?: string | null
   fpl_interface_id?: string | null
@@ -162,6 +164,9 @@ export interface FPLSourceFeed {
 }
 
 export interface FPLSourceColumnMapping {
+  fpl_loader_mapping_id?: number | null
+  fpl_source_mapping_id?: number | null
+  feed_match_status?: string | null
   par_source?: string | null
   par_table_name?: string | null
   mapping_id: string
@@ -170,6 +175,9 @@ export interface FPLSourceColumnMapping {
   portal_view_name: string
   fpl_source_table: string | null
   fpl_source_column: string | null
+  fpl_table_name?: string | null
+  fpl_table_version?: string | null
+  source_file_name?: string | null
   expression: string | null
   mapping_kind: string | null
   mapping_status: string

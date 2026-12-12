@@ -24,7 +24,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-function feedKey(value: { par_source?: string | null; par_table_name?: string | null; par_processing_unit: number }): string | null {
+function feedKey(value: { par_source?: string | null; par_table_name?: string | null; par_processing_unit: number; fpl_loader_mapping_id?: number | null; fpl_source_mapping_id?: number | null }): string | null {
+  if (value.fpl_loader_mapping_id != null) {
+    return JSON.stringify(['normalized', value.fpl_loader_mapping_id, value.fpl_source_mapping_id ?? null])
+  }
   return value.par_source && value.par_table_name
     ? JSON.stringify([value.par_source, value.par_table_name, value.par_processing_unit])
     : null
@@ -104,6 +107,27 @@ function FPLMappingDetails({ mappings }: { mappings: FPLSourceColumnMapping[] })
   ))
 }
 
+function FPLTableRow({ feed, mapping }: { feed?: FPLSourceFeed; mapping?: FPLSourceColumnMapping }) {
+  const mappedTable = mapping?.fpl_table_name ?? mapping?.fpl_source_table
+  const sameTable = !mappedTable || (feed?.fpl_table_name?.toUpperCase() === mappedTable.toUpperCase()
+    && (!mapping?.fpl_table_version || feed?.fpl_table_version === mapping.fpl_table_version))
+  const table = mappedTable ?? feed?.fpl_table_name
+  const version = mapping?.fpl_table_version ?? (sameTable ? feed?.fpl_table_version : null)
+  const filename = mapping?.source_file_name ?? (sameTable ? feed?.source_file_name : null)
+  return (
+    <tr>
+      <td>
+        {feed?.delivery_set ?? mapping?.delivery_set ?? 'Not available'}
+        {!feed && mapping && <span className="fpl-table-meta">Processing unit {mapping.par_processing_unit}</span>}
+      </td>
+      <td>{table ?? 'Not available'}{feed && <span className="fpl-table-meta">Feed: {feed.match_status}</span>}</td>
+      <td>{version ?? 'Not available'}</td>
+      <td><FPLMappingDetails mappings={mapping ? [mapping] : []} /></td>
+      <td>{filename ?? 'Not available'}</td>
+    </tr>
+  )
+}
+
 function FPLDetailsTable({ feeds, mappings }: { feeds: FPLSourceFeed[]; mappings: FPLSourceColumnMapping[] }) {
   const feedKeys = new Set(feeds.map(feedKey).filter((key) => key !== null))
   const unmatched = mappings.filter((mapping) => {
@@ -128,24 +152,12 @@ function FPLDetailsTable({ feeds, mappings }: { feeds: FPLSourceFeed[]; mappings
             {feeds.map((feed, index) => {
               const key = feedKey(feed)
               const columns = key === null ? [] : mappings.filter((mapping) => feedKey(mapping) === key)
-              return (
-                <tr key={key ?? `feed-${index}`}>
-                  <td>{feed.delivery_set ?? 'Not available'}</td>
-                  <td>{feed.fpl_table_name ?? 'Not available'}<span className="fpl-table-meta">Feed: {feed.match_status}</span></td>
-                  <td>{feed.fpl_table_version ?? 'Not available'}</td>
-                  <td><FPLMappingDetails mappings={columns} /></td>
-                  <td>{feed.source_file_name ?? 'Not available'}</td>
-                </tr>
-              )
+              return columns.length
+                ? columns.map((mapping) => <FPLTableRow key={`${key}-${mapping.mapping_id}`} feed={feed} mapping={mapping} />)
+                : <FPLTableRow key={key ?? `feed-${index}`} feed={feed} />
             })}
             {unmatched.map((mapping) => (
-              <tr key={mapping.mapping_id}>
-                <td>{mapping.delivery_set ?? 'Not available'}<span className="fpl-table-meta">Processing unit {mapping.par_processing_unit}</span></td>
-                <td>{mapping.fpl_source_table ?? 'Not available'}</td>
-                <td>Not available</td>
-                <td><FPLMappingDetails mappings={[mapping]} /></td>
-                <td>Not available</td>
-              </tr>
+              <FPLTableRow key={mapping.mapping_id} mapping={mapping} />
             ))}
           </tbody>
         </table>
