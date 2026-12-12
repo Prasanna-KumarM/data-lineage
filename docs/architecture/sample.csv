@@ -1,17 +1,123 @@
-"mapping_id","par_source","par_table_name","par_processing_unit","portal_view_name","view_name","branch_index","output_ordinal","view_output_column","par_column_id","par_column_name","fpl_source_table","fpl_source_column","expression","edf_mapping_component","edf_project","edf_name","edf_row_format_id","edf_row_format_path","edf_column_info_id","edf_resolution_method","mapping_kind","mapping_status"
-FPLCOL_a1ed62b813ce60df3a9003e87a5a95611bffa782f42eb84889ac801a02d27951,TIP,AR_TIP_ACCOUNTING_EVENTS,1,FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,1,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_ams_account_events_4@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_e0d18540a0a8a5f7e984d484a838d90841a982decaf82f767a3a3b03d3aaf28a,TIP,AR_TIP_ACCOUNTING_EVENTS,1,FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,2,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_ams_accr_amort_evt_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_5c4741de4402ac4eaabc327d79d822e6025b528c6ddd6c202ec295a4466efcd1,TIP,AR_TIP_ACCOUNTING_EVENTS,1,FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,3,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_ams_charge_accr_amort_ev_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_85e2b7616e7dc038bb59e5bb751e845e32f88a8640742633db09688f8079925e,TIP,AR_TIP_ACCOUNTING_EVENTS,1,FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_AMS_ACCOUN_EVENTS,4,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_ams_charges_events_2@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_63925e5a4ef5694dba08e11e9e1401ec634a40555f6e857014573801b55e46a8,TIP,AR_TIP_ACCOUNTING_EVENTS,4,FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,1,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_cee_account_events_2@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_175cfd52c37da4ab0dac58694105b58e96e2335f5bd0e3fa6efa0516fd4381da,TIP,AR_TIP_ACCOUNTING_EVENTS,4,FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,2,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_cee_accr_amort_evt_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_3b3ac7178255d5ac67a65b5018bd57f276cc8fd1e96f74dc535de1dccb50eb84,TIP,AR_TIP_ACCOUNTING_EVENTS,4,FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,3,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_cee_charge_accr_amort_ev_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_71f0a812efb4d6b87458b246253899e7951a8332900dae8c01f1ba78362ce9ef,TIP,AR_TIP_ACCOUNTING_EVENTS,4,FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_CEE_ACCOUN_EVENTS,4,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_cee_charges_events_2@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_f2b929c3602bb1b990966f9c451b26dd5764d3c9c8413504605b8fa95691591d,TIP,AR_TIP_ACCOUNTING_EVENTS,3,FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,1,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_nyc_account_events_4@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_0bbe02e94a9cbb8101ac9baff4dc8dc0685459b5624a005e35b4ca9a81b320f9,TIP,AR_TIP_ACCOUNTING_EVENTS,3,FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,2,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_nyc_accr_amort_evt_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_345b058d1c627c3b8aacdd51ef367db50cadec73192e256f73c75b34684fb898,TIP,AR_TIP_ACCOUNTING_EVENTS,3,FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,3,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.TIP_NYC_CHARGE_ACCR_AMORT_EV_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_a81dbb61a4eb4c35edbe2910e90428e18e4e8038bbd59a17e3935bede6f8f02a,TIP,AR_TIP_ACCOUNTING_EVENTS,3,FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_NYC_ACCOUN_EVENTS,4,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_nyc_charges_events_2@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_559c2a17a6c40dda4914d7da92a56a9ca57c70c81c251f66d77f1fa09dc38205,TIP,AR_TIP_ACCOUNTING_EVENTS,2,FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,1,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_sing_account_events_4@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_47811c2320b44efe39b90c1c234ba890eb6607d2218761bb3870ac793ca9a3e7,TIP,AR_TIP_ACCOUNTING_EVENTS,2,FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,2,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_sing_accr_amort_evt_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_2d7d369e3a9664c40b2cf218a48fb61b5541625ef884d153a0bb5e5b6ee88ce1,TIP,AR_TIP_ACCOUNTING_EVENTS,2,FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,3,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_sing_charge_accr_amort_e_1@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
-FPLCOL_1c4b8be7b021546bfac4eafd6600065bb4ebf52beb1404efce642999a95a20b3,TIP,AR_TIP_ACCOUNTING_EVENTS,2,FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,PAR_OWNER.FPL_V_AR_TIP_SNG_ACCOUN_EVENTS,4,4,MASTER_REFERENCE_ID,COL_883c10784d6dd97b17e16b470997599aacbfe74c85cc3ea01b4f7f9f81086c0c,MASTER_REF,fpl_par_user.tip_sing_charges_events_2@fpl_par,master_reference_id,master_reference_id,AR_TIP_ACCOUNTING_EVENTS,SP_TFS_TIP,AR_TIP_ACCOUNTING_EVENTS,"2bd30004-98eb-415f-bbc4-dded11171369",/AR_TIP_ACCOUNTING_EVENTS,c52f198e-db71-4db2-81cc-414fbf9002a8,PATH,DIRECT,MATCHED
+-- SQLite export queries for the office SP_TFS_TIP lineage.db.
+-- This file contains SQL, despite its .csv extension.
+-- Run each SELECT separately against the SAME office database snapshot and
+-- export its result to a separate CSV using the filename above that SELECT.
+-- Include column headers and preserve SQL NULL separately from empty text.
+-- Record which queries return zero rows; do not fabricate missing values.
+-- These queries only read data. Do not import anything into the local database.
+--
+-- The FPL queries are limited to the reported source column and related feeds.
+-- The lineage queries export complete tables because this source and its
+-- lineage do not exist in the local database; their foreign-key dependencies
+-- and the target's Summary paths must be reconciled before any import.
+-- Full-table exports may be large or sensitive: follow office data policy.
+-- If a table does not exist on the office laptop, record its name and skip it.
+-- A consistent SQLite backup of the office project database is an alternative
+-- to these CSV exports, if sharing a database is permitted by office policy.
+
+-- 01_schema.csv: record the actual office table definitions.
+SELECT name, sql
+FROM sqlite_master
+WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+ORDER BY name;
+
+-- 02_fpl_view_column_mapping.csv: all branches and zones for the example.
+SELECT *
+FROM fpl_view_column_mapping
+WHERE UPPER(par_source) = 'TIP'
+  AND UPPER(par_table_name) = 'AR_TIP_ACCOUNTING_EVENTS'
+  AND UPPER(par_column_name) = 'MASTER_REF'
+ORDER BY par_processing_unit, branch_index, output_ordinal, mapping_id;
+
+-- 03_fpl_source_file_mapping.csv: the source's feed rows plus any rows
+-- matching a branch's actual FPL table and numeric version. The latter may
+-- provide input-file patterns; an empty result is useful evidence too.
+WITH branch_references AS (
+    SELECT CASE
+        WHEN INSTR(fpl_source_table, '.') > 0
+        THEN SUBSTR(fpl_source_table, INSTR(fpl_source_table, '.') + 1)
+        ELSE fpl_source_table
+    END AS reference
+    FROM fpl_view_column_mapping
+    WHERE UPPER(par_source) = 'TIP'
+      AND UPPER(par_table_name) = 'AR_TIP_ACCOUNTING_EVENTS'
+      AND UPPER(par_column_name) = 'MASTER_REF'
+      AND fpl_source_table IS NOT NULL
+), branch_names AS (
+    SELECT DISTINCT UPPER(SUBSTR(reference, 1, INSTR(reference || '@', '@') - 1)) AS name
+    FROM branch_references
+)
+SELECT feed.*
+FROM fpl_source_file_mapping AS feed
+WHERE (UPPER(feed.par_source) = 'TIP'
+       AND UPPER(feed.par_table_name) = 'AR_TIP_ACCOUNTING_EVENTS')
+   OR (feed.fpl_table_name IS NOT NULL AND feed.fpl_table_version IS NOT NULL
+       AND EXISTS (
+           SELECT 1 FROM branch_names
+           WHERE branch_names.name = UPPER(feed.fpl_table_name || '_' || feed.fpl_table_version)
+       ))
+ORDER BY feed.par_source, feed.par_table_name, feed.par_processing_unit;
+
+-- 04_file_metadata_schema.csv: identify other tables that might contain the
+-- individual branch filenames if they are absent from query 03.
+SELECT name, sql
+FROM sqlite_master
+WHERE type = 'table'
+  AND (LOWER(sql) LIKE '%source_file_name%'
+       OR LOWER(sql) LIKE '%input_file_name%'
+       OR LOWER(sql) LIKE '%file_pattern%'
+       OR LOWER(sql) LIKE '%fpl_table%')
+ORDER BY name;
+
+-- The remaining files are the complete project lineage backbone. Export each
+-- SELECT to a separate CSV named after its table. Keeping all rows ensures
+-- references, target components, and multi-hop paths can be checked together.
+-- Do not overwrite or replace local records based only on matching names.
+
+-- extraction_run.csv
+SELECT * FROM extraction_run;
+-- extraction_issue.csv
+SELECT * FROM extraction_issue;
+-- business_process.csv
+SELECT * FROM business_process;
+-- business_process_invocation.csv
+SELECT * FROM business_process_invocation;
+-- component.csv
+SELECT * FROM component;
+-- component_port.csv
+SELECT * FROM component_port;
+-- component_connection.csv
+SELECT * FROM component_connection;
+-- canonical_object.csv
+SELECT * FROM canonical_object;
+-- canonical_column.csv
+SELECT * FROM canonical_column;
+-- canonical_evidence.csv
+SELECT * FROM canonical_evidence;
+-- canonical_confidence.csv
+SELECT * FROM canonical_confidence;
+-- lineage_path.csv
+SELECT * FROM lineage_path;
+-- lineage_path_step.csv
+SELECT * FROM lineage_path_step;
+-- column_relation.csv
+SELECT * FROM column_relation;
+-- expression_dependency.csv
+SELECT * FROM expression_dependency;
+-- business_lineage_step.csv
+SELECT * FROM business_lineage_step;
+-- business_lineage_step_contributor.csv
+SELECT * FROM business_lineage_step_contributor;
+-- lineage_gap.csv
+SELECT * FROM lineage_gap;
+-- edf_target_column.csv
+SELECT * FROM edf_target_column;
+-- project_element_reference_context.csv
+SELECT * FROM project_element_reference_context;
+-- data_model_column_mapping.csv
+SELECT * FROM data_model_column_mapping;
+
+-- If query 03 does not include filenames for all four branch tables per zone,
+-- please also provide the authoritative office table or workbook rows that
+-- map each FPL table AND version to its input filename or filename pattern.
+-- The 16 sample mapping rows themselves do not contain those patterns.
