@@ -127,7 +127,7 @@ def _calling_processes(
 def target_definitions(
     conn: sqlite3.Connection, project: str, cache: TargetCatalogCache | None = None
 ) -> list[dict[str, Any]]:
-    """Group roots by Aptitude target name/project and retain their owning BP/root IDs.
+    """Group Aptitude and SQL/direct roots and retain their owning BP/root IDs.
 
     A Target component can have same-named canonical objects in multiple projects. Include
     every matching root in its Business Process so no relation mappings are dropped.
@@ -174,8 +174,18 @@ def target_definitions(
            JOIN business_process bp ON bp.business_process_id=t.business_process_id
            WHERE bp.project_name IN ({project_marks}) AND t.component_type='AptitudeServiceTarget'
              AND t.referenced_element_type='Target'
-           ORDER BY t.referenced_element_name,t.referenced_project_name,bp.business_process_name""",
-        target_projects,
+                     UNION
+                     SELECT DISTINCT t.business_process_id,bp.business_process_name,
+                                                     o.object_name,o.source_project
+                     FROM component t
+                     JOIN business_process bp ON bp.business_process_id=t.business_process_id
+                     JOIN business_lineage_step s ON s.business_process_id=t.business_process_id
+                         AND s.root_target_object_name=t.component_name
+                     JOIN canonical_object o ON o.object_id=s.root_target_object_id
+                     WHERE bp.project_name IN ({project_marks})
+                         AND t.component_type IN ('SQLView','DirectTableExtraction')
+                     ORDER BY object_name,source_project,business_process_name""",
+                (*target_projects, *target_projects),
     ).fetchall()
 
     use_invocations = _has_invocations(conn)
