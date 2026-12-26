@@ -39,6 +39,103 @@ def test_sp_liq_catalog_uses_aptitude_target_components(sp_liq_db):
     }
 
 
+@pytest.mark.parametrize('case', ['resolved', 'unresolved', 'ambiguous', 'disconnected', 'different_id', 'cycle'])
+def test_invocation_composition_requires_verified_stage_connection(case):
+    from lineage_api.graph import InvocationGraph
+
+    conn = sqlite3.connect(':memory:')
+    conn.executescript('''
+        CREATE TABLE business_process_invocation (
+            calling_business_process_id TEXT, referenced_business_process_id TEXT,
+            call_component_id TEXT, resolution_status TEXT);
+        CREATE TABLE component_connection (
+            business_process_id TEXT, from_component_id TEXT, to_component_id TEXT);
+    ''')
+    conn.execute('INSERT INTO business_process_invocation VALUES (?,?,?,?)',
+                 ('caller', 'called', 'call', 'UNRESOLVED' if case == 'unresolved' else 'RESOLVED'))
+    if case == 'ambiguous':
+        conn.execute("INSERT INTO business_process_invocation VALUES ('other','called','call2','RESOLVED')")
+    if case != 'disconnected':
+        conn.execute("INSERT INTO component_connection VALUES ('caller','mapping','call')")
+    root = {'step_id': 'input', 'business_process_id': 'caller', 'lineage_level': 0,
+            'is_terminal': 0, 'source_object_id': 'source', 'source_column_id': 'value',
+            'target_object_id': 'target', 'target_column_id': 'amount', 'component_id': 'mapping'}
+    final = {'step_id': 'final', 'business_process_id': 'called', 'lineage_level': 0,
+             'is_terminal': 0, 'source_object_id': 'interim', 'source_column_id': 'value',
+             'target_object_id': 'target', 'target_column_id': 'amount', 'component_id': 'final-mapping'}
+    boundary = {**final, 'step_id': 'boundary', 'lineage_level': 1,
+                'source_object_id': 'target', 'source_column_id': 'other' if case == 'different_id' else 'amount',
+                'target_object_id': 'interim', 'target_column_id': 'value'}
+    if case == 'cycle':
+        root.update(source_object_id='target', source_column_id='amount')
+        conn.execute("INSERT INTO business_process_invocation VALUES ('called','caller','reverse','RESOLVED')")
+        conn.execute("INSERT INTO component_connection VALUES ('called','final-mapping','reverse')")
+    graph = InvocationGraph([root, final, boundary], conn)
+    if case == 'resolved':
+        assert graph.root_ids() == ['final']
+        assert graph.kids_of(boundary) == ['input']
+        assert graph.kids_of(root) == []
+        assert graph.bottom_up() == ['input', 'boundary', 'final']
+    else:
+        assert not graph.composed
+        assert graph.root_ids() == ['input', 'final']
+    conn.close()
+
+
+def test_gp_aaa_amount_composes_final_mapping_in_summary_excel_and_navigation():
+    import io
+    from openpyxl import load_workbook
+    from lineage_api.stitching import graph_order
+
+    path = ROOT / 'outputs' / 'GP_AAA' / 'lineage.db'
+    if not path.is_file():
+        pytest.skip('GP_AAA lineage DB is not available')
+    client = TestClient(create_app(str(path)))
+    params = {'project': 'GP_AAA'}
+    target = next(target for target in client.get('/targets', params=params).json()
+                  if target['object_name'] == 'PAR_TRADE_BALANCES')
+    summary = client.get(f"/targets/{target['object_id']}/summary", params=params)
+    assert summary.status_code == 200
+    amount = next(column for column in summary.json()['columns'] if column['column_name'] == 'AMOUNT')
+    assert len(amount['paths']) == 10
+    assert (amount['hops_min'], amount['hops_max']) == (5, 9)
+    assert all(path['route'][0]['component_name'] == 'PAR_TRADE_BALANCES Final mapping'
+               for path in amount['paths'])
+    assert not any(source['object_name'] == 'PAR_TRADE_BALANCES' and source['column_name'] == 'AMOUNT'
+                   for source in amount['sources'])
+    assert any(source['object_name'] == 'FSD_CURRENCIES' and source['column_name'] == 'DECIMALS'
+               for source in amount['sources'])
+    query = {**params, 'object_id': target['object_id'], 'column_id': amount['column_id']}
+    roots = client.get('/lineage/upstream', params=query).json()['choices']
+    assert len(roots) == 1
+    depth = client.get('/lineage/remaining-depth', params={**params, 'step_id': roots[0]['step_id']}).json()
+    assert (depth['remaining_hops_min'], depth['remaining_hops_max']) == (4, 8)
+    pending = [(roots[0], 1)]
+    lengths = []
+    while pending:
+        step, length = pending.pop()
+        children = client.get('/lineage/upstream', params={**params, 'step_id': step['step_id']}).json()['choices']
+        if children:
+            pending.extend((child, length + 1) for child in children)
+        else:
+            lengths.append(length)
+    assert len(lengths) == 10
+    assert (min(lengths), max(lengths)) == (5, 9)
+    sources = client.get('/lineage/ultimate-sources', params=query).json()['terminal_sources']
+    assert {(source['object_name'], source['column_name']) for source in sources} == {
+        (source['object_name'], source['column_name']) for source in amount['sources']}
+    graph = client.get('/lineage/graph', params=query).json()
+    assert len(graph_order(graph)) == len(graph['nodes'])
+    assert graph['totals']['hops_max'] == 9
+    response = client.get(f"/targets/{target['object_id']}/export.xlsx", params=params)
+    assert response.status_code == 200
+    workbook = load_workbook(io.BytesIO(response.content), read_only=True)
+    rows = [row for row in workbook['Summary'].iter_rows(min_row=2, values_only=True) if row[1] == 'AMOUNT']
+    assert len(rows) == 10
+    assert all(row[2:4] != ('PAR_TRADE_BALANCES', 'AMOUNT') for row in rows)
+    assert all(str(row[6]).startswith('PAR_TRADE_BALANCES.AMOUNT') for row in rows)
+
+
 def test_walkthrough_choices_start_only_from_target_owned_business_processes(sp_liq_db):
     client = TestClient(create_app(str(sp_liq_db)))
     target = next(

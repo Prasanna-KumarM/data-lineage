@@ -7,6 +7,7 @@ from collections import OrderedDict, defaultdict
 from typing import Any
 
 from lineage_api.db import db_fingerprint, declared_only
+from lineage_api.graph import InvocationGraph
 
 
 def _id(prefix: str, *parts: str) -> str:
@@ -331,7 +332,7 @@ def summarize_target(
                       s.root_target_object_id,s.root_target_column_id,s.root_target_column_name,
                       s.source_object_id,s.source_column_id,s.source_object_name,s.source_column_name,
                       s.target_object_id,s.target_column_id,s.driving_expression,s.result_expression,
-                      s.component_name,s.confidence_class,s.traversal_path,o.object_type
+                      s.component_id,s.component_name,s.confidence_class,s.traversal_path,o.object_type
                FROM business_lineage_step s
                LEFT JOIN canonical_object o ON o.object_id=s.source_object_id
                WHERE ({_pair_filter(pairs)})"""
@@ -342,7 +343,11 @@ def summarize_target(
 
     columns = []
     for name in names:
-        details = [_analyze_column(rows, path_limit) for rows in grouped_steps.get(name, {}).values()]
+        groups = list(grouped_steps.get(name, {}).values())
+        rows = [step for group in groups for step in group]
+        graph = InvocationGraph(rows, conn)
+        details = ([_analyze_column(rows, path_limit, graph=graph)] if graph.composed else
+                   [_analyze_column(group, path_limit) for group in groups])
         paths = sorted([path for detail in details for path in detail["paths"]][:path_limit], key=path_source_key)
 
         by_terminal: dict[str, dict[str, Any]] = {}

@@ -3,6 +3,8 @@ from collections import defaultdict, deque
 from copy import deepcopy
 from itertools import islice
 import sqlite3
+import hashlib
+import json
 from typing import Any
 
 from lineage_api.db import DatabaseUnavailable, SchemaMismatch, check_schema, open_readonly
@@ -33,8 +35,27 @@ def graph_order(graph: dict) -> list[str]:
 
 
 def _namespace(graph: dict, project: str, root_id: str = "target") -> tuple[list[dict], list[dict]]:
+    contexts = {}
+    if root_id != "target":
+        outgoing = defaultdict(list)
+        for edge in graph["edges"]:
+            outgoing[edge["from_node"]].append(edge)
+        try:
+            ordered = graph_order(graph)
+        except ValueError:
+            ordered = []
+        for node_id in reversed(ordered):
+            branches = sorted((edge.get("relation_id") or "", edge.get("relation_type") or "",
+                               edge.get("condition") or "", edge.get("result_expression") or "",
+                               contexts[edge["to_node"]]) for edge in outgoing[node_id])
+            contexts[node_id] = hashlib.sha256(json.dumps([node_id, branches]).encode()).hexdigest()
     identities = {
-        node["node_id"]: root_id if node["role"] == "target" else f"{project}|{node['node_id']}"
+        node["node_id"]: (
+            root_id if node["role"] == "target" else
+            f"{project}|{contexts.get(node['node_id'], root_id)}|{node['node_id']}"
+            if root_id != "target" and node["role"] == "intermediate" else
+            f"{project}|{node['node_id']}"
+        )
         for node in graph["nodes"]
     }
     nodes = [dict(node, node_id=identities[node["node_id"]], project=project) for node in graph["nodes"]]

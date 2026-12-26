@@ -42,6 +42,61 @@ def sample_graph(outputs):
         return column, build_target_graph(conn, "GP_CLO", target["object_id"], column["column_id"])
 
 
+def test_upstream_intermediates_are_scoped_to_each_bridge():
+    from lineage_api.stitching import _namespace, graph_order
+
+    def upstream(first, second):
+        return {
+            'nodes': [{'node_id': 'target', 'role': 'target'},
+                      {'node_id': first, 'role': 'intermediate'},
+                      {'node_id': second, 'role': 'intermediate'},
+                      {'node_id': 'leaf', 'role': 'source'}],
+            'edges': [{'edge_id': 'one', 'from_node': 'target', 'to_node': first},
+                      {'edge_id': 'two', 'from_node': first, 'to_node': second},
+                      {'edge_id': 'three', 'from_node': second, 'to_node': 'leaf'}],
+        }
+
+    first_nodes, first_edges = _namespace(upstream('A', 'B'), 'UPSTREAM', 'bridge-one')
+    second_nodes, second_edges = _namespace(upstream('B', 'A'), 'UPSTREAM', 'bridge-two')
+    nodes = {node['node_id']: node for node in [*first_nodes, *second_nodes]}
+    graph = {'nodes': list(nodes.values()), 'edges': [*first_edges, *second_edges]}
+    assert len(graph_order(graph)) == len(nodes)
+    assert len(nodes) == 7
+    assert sum(node['role'] == 'source' for node in nodes.values()) == 1
+
+
+@pytest.mark.parametrize('column_name', ['AMOUNT', 'FR_EFFECTIVE_YIELD', 'HEDGE_ID', 'STRUCTURE_ID'])
+def test_gp_aaa_stitching_keeps_repeated_processing_stages_acyclic(column_name):
+    from lineage_api.db import open_readonly
+    from lineage_api.stitching import graph_order
+    from lineage_api.target_catalog import list_target_columns
+
+    outputs = ROOT / 'outputs'
+    if not all((outputs / project / 'lineage.db').is_file() for project in ('GP_AAA', 'SP_AAA')):
+        pytest.skip('AAA lineage databases are not available')
+    conn = open_readonly(outputs / 'GP_AAA' / 'lineage.db')
+    try:
+        target = next(target for target in target_definitions(conn, 'GP_AAA')
+                      if target['object_name'] == 'PAR_TRADE_BALANCES')
+        column = next(column for column in list_target_columns(conn, 'GP_AAA', target['object_id'])
+                      if column['column_name'] == column_name)
+        local = build_target_graph(conn, 'GP_AAA', target['object_id'], column['column_id'])
+        stitched = stitch_graph(local, ProjectRegistry(outputs), {
+            'upstream_project': 'SP_AAA', 'bridge_tables': ['AR_PAR_AAA_EVENTS', 'CM_PAR_AAA_BALANCES'],
+        })
+        assert stitched['warnings'] == []
+        assert stitched['stitched_projects'] == ['GP_AAA', 'SP_AAA']
+        assert len(graph_order(stitched)) == len(stitched['nodes'])
+        assert any(edge['project'] == 'SP_AAA' for edge in stitched['edges'])
+        original = next(column for column in summarize_target(conn, 'GP_AAA', target['object_id'])['columns']
+                if column['column_name'] == column_name)
+        summary = summarize_stitched_column(original, stitched)
+        assert summary['paths']
+        assert any(source['project'] == 'SP_AAA' for source in summary['sources'])
+    finally:
+        conn.close()
+
+
 def test_real_sample_composes_both_bridges_without_extra_hops(stitch_outputs):
     column, local = sample_graph(stitch_outputs)
     graph = stitch_graph(local, ProjectRegistry(stitch_outputs), {

@@ -118,6 +118,11 @@ def get_root_choices(
 
 def get_upstream_choices(conn: sqlite3.Connection, step_id: str) -> list[dict[str, Any]]:
     """Immediate upstream choices of the source endpoint of the given step."""
+    from lineage_api.graph import invocation_graph_for_step
+
+    graph = invocation_graph_for_step(conn, step_id)
+    if graph.composed:
+        return choices_from_graph(conn, graph, graph.kids_of(graph.by_id[step_id]))
     if conn.execute(
         "SELECT 1 FROM business_lineage_step WHERE step_id = ?", (step_id,)
     ).fetchone() is None:
@@ -137,3 +142,19 @@ def get_upstream_choices(conn: sqlite3.Connection, step_id: str) -> list[dict[st
         (step_id,),
     ).fetchall()
     return _attach_components(conn, [_to_choice(r) for r in rows])
+
+
+def choices_from_graph(conn, graph, step_ids):
+    if not step_ids:
+        return []
+    marks = ','.join('?' for _ in step_ids)
+    rows = conn.execute(_choice_select(conn) +
+                        f'FROM business_lineage_step c WHERE c.step_id IN ({marks})' + _ORDER,
+                        step_ids).fetchall()
+    choices = []
+    for row in rows:
+        choice = dict(row)
+        choice['upstream_choice_count'] = len(graph.kids_of(graph.by_id[row['step_id']]))
+        choice['is_terminal'] = choice['upstream_choice_count'] == 0
+        choices.append(_to_choice(choice))
+    return _attach_components(conn, choices)

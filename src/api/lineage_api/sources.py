@@ -39,6 +39,7 @@ def resolve_terminal_sources(
     object_id: str,
     column_id: str,
     business_process_id: str | None = None,
+    *, graph=None,
 ) -> dict[str, Any]:
     """Terminal sources of a target column and, for each step, the terminals below it."""
     sql = _STEPS_SQL
@@ -50,7 +51,7 @@ def resolve_terminal_sources(
         params = (object_id, column_id, project)
     steps = conn.execute(sql, params).fetchall()
 
-    graph = StepGraph(steps)
+    graph = graph or StepGraph(steps)
     by_id, kids_of = graph.by_id, graph.kids_of
     reachable = graph.reachable()
 
@@ -58,7 +59,7 @@ def resolve_terminal_sources(
     below: dict[str, frozenset[str]] = {}
 
     # Deepest steps first so every child is resolved before its parent.
-    for s in sorted((by_id[i] for i in reachable), key=lambda r: -r["lineage_level"]):
+    for s in (by_id[step_id] for step_id in graph.bottom_up()):
         kids = kids_of(s)
         if not kids:
             tid = _terminal_id(s)

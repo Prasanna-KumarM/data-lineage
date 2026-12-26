@@ -19,6 +19,21 @@ _SUBTREE_SQL = """
 
 def get_remaining_depth(conn: sqlite3.Connection, step_id: str) -> dict[str, Any]:
     """Hops still to walk below the step; exact when all routes agree, else min/max."""
+    from lineage_api.graph import invocation_graph_for_step
+
+    graph = invocation_graph_for_step(conn, step_id)
+    if graph.composed:
+        depths = {}
+        for current in graph.bottom_up():
+            kids = graph.kids_of(graph.by_id[current])
+            depths[current] = (1 + min(depths[child][0] for child in kids),
+                               1 + max(depths[child][1] for child in kids)) if kids else (0, 0)
+        if step_id not in depths:
+            raise StepNotFound(step_id)
+        minimum, maximum = depths[step_id]
+        return {"step_id": step_id, "is_terminal": maximum == 0,
+                "remaining_hops_exact": minimum if minimum == maximum else None,
+                "remaining_hops_min": minimum, "remaining_hops_max": maximum}
     rows = conn.execute(_SUBTREE_SQL, (step_id,)).fetchall()
     if not rows:
         raise StepNotFound(step_id)

@@ -74,8 +74,8 @@ def _route_step(step: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def _analyze_column(steps: list[sqlite3.Row], path_limit: int | None = PATH_PREVIEW_LIMIT) -> dict[str, Any]:
-    graph = StepGraph(steps)
+def _analyze_column(steps: list[sqlite3.Row], path_limit: int | None = PATH_PREVIEW_LIMIT, *, graph=None) -> dict[str, Any]:
+    graph = graph or StepGraph(steps)
     reachable = graph.reachable()
     by_id = graph.by_id
 
@@ -87,7 +87,7 @@ def _analyze_column(steps: list[sqlite3.Row], path_limit: int | None = PATH_PREV
         s = by_id[step_id]
         return (s["source_object_name"], s["source_column_name"], step_id)
 
-    for s in sorted((by_id[i] for i in reachable), key=lambda r: -r["lineage_level"]):
+    for s in (by_id[step_id] for step_id in graph.bottom_up()):
         kids = sorted(graph.kids_of(s), key=order)
         if not kids:
             tid = _terminal_id(s)

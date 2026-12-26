@@ -6,7 +6,7 @@ several incoming edges, so the size follows the distinct mappings rather than th
 import sqlite3
 from typing import Any
 
-from lineage_api.graph import StepGraph
+from lineage_api.graph import StepGraph, invocation_graph
 from lineage_api.sources import _terminal_id
 from lineage_api.summary import source_kind
 from lineage_api.target_catalog import target_column_pairs
@@ -33,6 +33,7 @@ def build_column_graph(
     object_id: str,
     column_id: str,
     business_process_id: str | None = None,
+    *, step_graph=None,
 ) -> dict[str, Any]:
     sql = _STEPS_SQL
     if business_process_id is not None:
@@ -42,8 +43,40 @@ def build_column_graph(
         sql += " AND bp.project_name = ?"
         params = (object_id, column_id, project)
     steps = conn.execute(sql, params).fetchall()
-    graph = StepGraph(steps)
-    reachable = sorted(graph.reachable(), key=lambda i: (graph.by_id[i]["lineage_level"], i))
+    graph = step_graph or StepGraph(steps)
+    roots = set(graph.root_ids())
+    distances = {root: (1, 1) for root in roots}
+    for step_id in reversed(graph.bottom_up()):
+        minimum, maximum = distances[step_id]
+        for child in graph.kids_of(graph.by_id[step_id]):
+            previous = distances.get(child, (minimum + 1, maximum + 1))
+            distances[child] = (min(previous[0], minimum + 1), max(previous[1], maximum + 1))
+    reachable = sorted(graph.reachable(), key=lambda i: (distances[i][0], i))
+
+    def stage_context(children):
+        return tuple(sorted({(graph.by_id[child]['business_process_id'] or '',
+                              graph.by_id[child]['lineage_level']) for child in children}))
+
+    contexts = {}
+    for step_id in reachable:
+        step = graph.by_id[step_id]
+        children = graph.kids_of(step)
+        if children:
+            endpoint = f"E|{step['source_object_id']}|{step['source_column_id']}"
+            contexts.setdefault(endpoint, set()).add(stage_context(children))
+    source_nodes = {}
+    parent_nodes = {}
+    for step_id in reachable:
+        step = graph.by_id[step_id]
+        children = graph.kids_of(step)
+        if children:
+            endpoint = f"E|{step['source_object_id']}|{step['source_column_id']}"
+            context = stage_context(children)
+            stage = '|'.join(f'{process}:{level}' for process, level in context)
+            node_id = endpoint if len(contexts[endpoint]) == 1 else f"{endpoint}|stage:{stage}"
+            source_nodes[step_id] = node_id
+            for child in children:
+                parent_nodes[child] = node_id
 
     nodes: dict[str, dict[str, Any]] = {}
     edges: dict[tuple, dict[str, Any]] = {}
@@ -67,17 +100,17 @@ def build_column_graph(
 
     for step_id in reachable:
         s = graph.by_id[step_id]
-        hop = s["lineage_level"] + 1
-        if s["lineage_level"] == 0:
+        hop, maximum_hop = distances[step_id]
+        if step_id in roots:
             from_id = TARGET_ID
         else:
-            from_id = f"E|{s['target_object_id']}|{s['target_column_id']}"
+            from_id = parent_nodes[step_id]
         is_leaf = not graph.kids_of(s)
         if is_leaf:
             to_id = f"T|{_terminal_id(s)}"
             leaf_relations.setdefault(to_id, set()).add(s["relation_type"])
         else:
-            to_id = f"E|{s['source_object_id']}|{s['source_column_id']}"
+            to_id = source_nodes[step_id]
 
         node = nodes.get(to_id)
         if node is None:
@@ -92,12 +125,12 @@ def build_column_graph(
                 "condition": s["driving_expression"] if is_leaf else None,
                 "result_expression": s["result_expression"] if is_leaf else None,
                 "hops_min": hop,
-                "hops_max": hop,
+                "hops_max": maximum_hop,
                 "_object_type": s["object_type"],
             }
         else:
             node["hops_min"] = min(node["hops_min"], hop)
-            node["hops_max"] = max(node["hops_max"], hop)
+            node["hops_max"] = max(node["hops_max"], maximum_hop)
 
         # Contributor mappings share one edge: endpoints, kind and expressions are identical.
         key = (from_id, to_id, s["relation_type"], s["driving_expression"], s["result_expression"])
@@ -160,6 +193,13 @@ def build_target_graph(
             "has_lineage": False, "nodes": [], "edges": [],
             "totals": {"nodes": 0, "edges": 0, "sources": 0, "hops_max": 0},
         }
+
+    composed = invocation_graph(conn, pairs)
+    if composed.composed:
+        _, root_id, root_column_id = pairs[0]
+        graph = build_column_graph(conn, project, root_id, root_column_id, step_graph=composed)
+        graph.update(object_id=object_id, column_id=column_id)
+        return graph
 
     nodes: dict[str, dict[str, Any]] = {}
     edges: dict[str, dict[str, Any]] = {}

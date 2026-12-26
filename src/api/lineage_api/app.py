@@ -16,6 +16,7 @@ from lineage_api.catalog import list_projects, list_target_columns, list_target_
 from lineage_api.continuations import find_continuations
 from lineage_api.export import build_table_workbook
 from lineage_api.fpl_source_mapping import source_column_mappings, source_file_feeds
+from lineage_api.graph import invocation_graph
 from lineage_api.db import (
     ENV_DB_PATH,
     DatabaseNotConfigured,
@@ -30,7 +31,7 @@ from lineage_api.lineage_graph import build_column_graph, build_target_graph
 from lineage_api.analysis_stats import AnalysisStatsCache
 from lineage_api.business_catalog import BusinessCatalog
 from lineage_api.projects import ENV_OUTPUTS_DIR, ProjectRegistry
-from lineage_api.sources import TargetSourceCache, sources_for_step
+from lineage_api.sources import TargetSourceCache, resolve_terminal_sources, sources_for_step
 from lineage_api.summary import PATH_PREVIEW_LIMIT, TableSummaryCache, summarize_table
 from lineage_api.stitching import stitch_graph, summarize_stitched_column
 from lineage_api.target_catalog import (
@@ -42,7 +43,7 @@ from lineage_api.target_catalog import (
     summarize_target,
     target_column_pairs,
 )
-from lineage_api.upstream import StepNotFound, get_root_choices, get_upstream_choices
+from lineage_api.upstream import StepNotFound, choices_from_graph, get_root_choices, get_upstream_choices
 
 
 class ApiError(Exception):
@@ -416,6 +417,9 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
         _require_column(conn, project, object_id, column_id, request.app.state.catalog_cache)
         pairs = target_column_pairs(conn, project, object_id, column_id, request.app.state.catalog_cache)
         if pairs:
+            graph = invocation_graph(conn, pairs)
+            if graph.composed:
+                return {"choices": choices_from_graph(conn, graph, graph.root_ids())}
             return {
                 "choices": [
                     choice
@@ -439,6 +443,11 @@ def create_app(db_path: Optional[str] = None, outputs_dir: Optional[str] = None,
         _require_column(conn, project, object_id, column_id, cache)
         pairs = target_column_pairs(conn, project, object_id, column_id, cache)
         if pairs:
+            graph = invocation_graph(conn, pairs)
+            if graph.composed:
+                resolved = resolve_terminal_sources(conn, project, object_id, column_id, graph=graph)
+                return {"project": project, "object_id": object_id, "column_id": column_id,
+                        "step_id": step_id, "terminal_sources": sources_for_step(resolved, step_id)}
             if step_id:
                 root = conn.execute(
                     "SELECT business_process_id,root_target_object_id,root_target_column_id FROM business_lineage_step WHERE step_id=?",
